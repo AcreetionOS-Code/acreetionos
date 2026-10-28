@@ -1,0 +1,1 @@
+Why: Exec= targets this script directly; without a shebang behavior depends on launcher shell fallback. Added #!/bin/bash (matching airootfs/usr/bin convention) and inline comments matching the repo's style.
