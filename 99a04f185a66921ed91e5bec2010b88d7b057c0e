@@ -1,0 +1,30 @@
+Why this is done the way it is:
+
+* The modes live in a library rather than in the settings module because the
+  command line tool needs the same description of them.  If the two had their
+  own copies, "macOS" would mean one thing on the desktop and another in a
+  setup script.
+
+* The applier moves only the applets a mode names.  A layout mode that
+  rewrote the whole panel would take the applets the user added with it,
+  and there is no way back from that.
+
+* The macOS mode uses a second panel for the dock.  Cinnamon only creates a
+  panel that has an applet in it, so the dock is given the window list
+  before the panel is created.  The panel uses the id 90 on purpose: Cinnamon
+  hands out the lowest free id when the user adds a panel, so 90 cannot
+  collide with a panel the user made.
+
+* The mode that is in use is written to ~/.config/acreetionos/layout-mode
+  instead of a gsettings key.  A new schema would have to be compiled into
+  gschemas.compiled, and the ISO build does not run glib-compile-schemas, so
+  a key written there would do nothing on a fresh install.
+
+* The module is placed in /usr/share/cinnamon/cinnamon-settings/modules.
+  The tree the ISO carries in airootfs/usr/share/cinnamon-settings is the
+  path Cinnamon used before 6.0 and the current package does not read it,
+  so a module put there would never be loaded.
+
+Tested against a running Cinnamon 6.6.9 session: every mode was applied
+from the settings page and from the command line, and the panel moved,
+grew a dock and changed the title bar buttons while the session was up.
