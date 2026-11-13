@@ -1,0 +1,24 @@
+Why this change was made.
+
+The boot splash was unusable on any 16:9 machine: the 2889x2889 source
+image is square, acreetion.script scales the background to cover, and the
+square therefore overflows vertically and gets cropped top and bottom by
+the theme. The visible result was the middle band of the logo, with the
+tip of the 'A' and its base missing.
+
+There is no vector original of the logo in the tree, so the fix is a
+rescale of the existing PNG rather than a re-render: artwork unchanged,
+canvas corrected. Resizing is done in premultiplied alpha because a
+straight-alpha LANCZOS resize pulls the transparent black pixels into
+the anti-aliased edge of the white glyph and leaves a grey halo around
+it at boot.
+
+The theme script was deliberately left untouched. It already scales to
+cover, which keeps the theme correct on panels that are not 16:9, and the
+logo now sits centred with margin so mild cropping on an odd aspect
+ratio clips empty space rather than the glyph.
+
+Verified by rendering the script's own scale-and-centre maths against
+the new image: scale = max(1920/1920, 1080/1080) = 1.0, sprite at
+(0,0), full logo visible. Live install on the Dell Inspiron 5490 AIO
+updated the same way.
