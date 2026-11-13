@@ -1,0 +1,50 @@
+Why it is done the way it is:
+
+* The work lives in a script rather than in mkarchiso because mkarchiso here
+  is Arch's file with EndeavourOS's changes marked in place. Every edit made
+  directly in it is one more difference to carry through the next merge from
+  upstream, and this hook is the one place upstream never touches.
+
+* The hook never fails the build, whatever it is handed. It exists because a
+  missing file was killing builds at the squashfs step, so dying there again,
+  only with a clearer message, would be the same bug with better manners. If
+  the airootfs really is missing, mksquashfs on the next line says so itself.
+  This is also why a bad argument is a warning rather than an error.
+
+* The call site passes the directory and the path about to be packed, but the
+  script still accepts no arguments. The copy of mkarchiso on PATH on this
+  machine - the one mkarchiso.sh resolves to - calls the hook with no
+  arguments, and the fallback to work/<arch>/airootfs keeps that path working
+  without editing a file outside this repository.
+
+* In ext4+squashfs mode the image has already been built from the directory
+  by the time the hook runs, so edits to it would not reach the image. The
+  script says so and does nothing instead of reporting a change that did not
+  happen. This profile uses airootfs_image_type="squashfs", where the
+  directory is exactly what gets packed.
+
+* The removals are guards as much as cleanups. No package installs SSH host
+  keys and pacstrap never runs sshd, so the image has none today, and systemd
+  never runs during a build so there is no random seed either. Both are here
+  so that a later change - an ssh-keygen -A in customize_airootfs.sh, say -
+  cannot bake one key or one seed into every system installed from the image.
+  sshdgenkeys.service regenerates the keys on the first start of sshd, so
+  their absence is not a problem.
+
+* The endeavouros-release file is removed by the hook rather than by deleting
+  the block that writes it, so the EndeavourOS-marked sections of mkarchiso
+  stay exactly as they are and the next merge from upstream has one less
+  thing to reconcile. Nothing in the repository reads the file.
+
+* /root/middle.png at 35 MB, /root/cinstall and /usr/share/man are left
+  alone. Removing things from an image is a decision about what the
+  distribution ships, not a cleanup, and it belongs in its own issue.
+
+Tested with shellcheck (no findings) and by extracting the real
+_run_mksquashfs() body from mkarchiso and running it under the same
+`set -e -u` the build uses, with mksquashfs stubbed: squashfs mode applies
+the cleanup and calls mksquashfs; ext4 mode skips with an explanation and
+still calls mksquashfs; a missing directory warns and returns 0; a call with
+no arguments finds work/<arch>/airootfs by discovery; a second run over a
+clean tree changes nothing. Files that must survive were checked to survive.
+No full ISO build was run - that has not been verified.
