@@ -1,0 +1,9 @@
+Why the default flip.
+
+The animated theme has now been installed and run on the maintainer's own
+machine (Dell Inspiron 5490 AIO, console mode U:1920x1080p-0) and the
+flare ignition reads correctly at boot, so the earlier gate - 'see it on
+a real boot before shipping it' - is satisfied. Flipping the ISO default
+in the same MR keeps the shipped splash consistent with what is already
+in use on the build machine, and the static acreetion theme stays installed
+as the fallback if the animated one ever fails to load at boot.
