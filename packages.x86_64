@@ -6,6 +6,7 @@
 ################################################################################
 # CORE SYSTEM - Essential base system packages
 ################################################################################
+# testing push/pull's
 base
 linux
 linux-headers
@@ -14,6 +15,7 @@ linux-firmware
 linux-firmware-marvell
 linux-firmware-qlogic
 linux-firmware-whence
+kbd
 mkinitcpio
 mkinitcpio-archiso
 mkinitcpio-nfs-utils
@@ -72,6 +74,7 @@ iwd
 wpa_supplicant
 wireless-regdb
 wireless_tools
+wifi-connection
 openssh
 rsync
 
@@ -79,6 +82,7 @@ rsync
 # AUDIO SYSTEM
 ################################################################################
 alsa-utils
+pipewire
 pipewire-pulse
 wireplumber
 pavucontrol
@@ -128,10 +132,13 @@ nemo
 gnome-terminal
 gnome-keyring
 gnome-themes-extra
+geocode-glib
 
 ################################################################################
 # DESKTOP INTEGRATION & PORTALS
 ################################################################################
+xdg-desktop-portal
+xdg-desktop-portal-gtk
 xdg-desktop-portal-xapp
 xdg-user-dirs
 xdg-user-dirs-gtk
@@ -180,6 +187,7 @@ usbutils
 libusb-compat
 ddcutil
 broadcom-wl-dkms
+r8125-dkms
 ppp
 nvme-cli
 smartmontools
@@ -216,7 +224,7 @@ python312-main
 # APPLICATIONS
 ################################################################################
 firefox
-electron31
+electron44
 
 ################################################################################
 # THEMES & ICONS
@@ -257,7 +265,7 @@ intel-ucode
 
 # Package managers
 #yay-bin
-#libpamac-aur
+libpamac-aur
 pamac-gtk3
 
 # Media players
@@ -368,3 +376,8 @@ autologger
 pacman
 dmraid
 bootfix
+gcc
+inetutils
+
+# firefox ublock stuff
+firefox-ublock-origin
