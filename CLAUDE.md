@@ -9,15 +9,16 @@ AcreetionOS is an Arch Linux-based distribution that creates bootable ISO images
 ## Build Commands
 
 ### Primary Build Process
-- **Full build**: `./build.sh` - Cleans workspace and builds ISO
-- **Manual build**: `./mkarchiso.sh` - Runs mkarchiso directly
-- **Clean workspace**: `./refresh.sh` - Removes work/ and out/ directories
+- **Full build**: `./build.sh` - Cleans workspace and builds ISO (self-contained; re-execs via sudo since mkarchiso needs root)
+- **Manual build**: `./mkarchiso.sh` - Back-compat wrapper for `./build.sh --no-clean`
+- **Clean workspace**: `./refresh.sh` - Back-compat wrapper for `./build.sh --clean-only`
+- **Variants**: `./build.sh <variant> [official|unofficial]` (see `variants/README.md`); `--keep-work`, `--dry-run` flags available
 
 ### Build Process Details
-1. `refresh.sh` removes previous build artifacts (work/, out/)
-2. `mkarchiso.sh` calls the archiso build system with AcreetionOS label
-3. Final ISO is output to `../ISO/` directory
-4. Build uses custom `pacman.conf` for package management
+1. `build.sh` removes previous build artifacts (work/, out/) unless `--no-clean` — `../ISO/` is never wiped
+2. `build.sh` calls mkarchiso with the AcreetionOS_XL label (base builds only; variants use their profiledef label), custom `pacman.conf`, and `PACMAN_OPTS` exported
+3. Final ISO is output to `../ISO/` directory (variants: `../ISO/<variant-name>/`)
+4. work/ is removed only after a successful build; variant merges (profiledef/packages/airootfs) are restored on exit via trap
 
 ## Architecture
 
