@@ -1,0 +1,28 @@
+Why this change was made.
+
+Every image the boot chain showed before this was the same stock NASA
+black hole / quasar picture, 623x423, and none of it was AcreetionOS
+artwork. grub/splash.png and efiboot/EFI/BOOT/splash.png were byte
+identical PNGs of it; syslinux/splash.png was a JPEG renamed to .png
+(md5 8f162dd9f0566161e92a719063c13c4e, same as syslinux/blackhole-1.jpg);
+grub/themes/acreetion/background.jpg and grub/themes/xlibre/background.jpg
+were the same file again. The first thing anyone booting an AcreetionOS
+ISO saw had no branding on it at all, and 623x423 stretched to the
+console mode is blurry.
+
+The replacement is the AcreetionOS boot logo already on Natalie's machine
+(/home/natalie/Documents/Wallpapers/acreetionos-wallpaper-1920x1080.png,
+1920x1080, 483390 bytes) copied in as-is, so no new artwork is invented.
+The three PNG slots are byte-identical to that file. The two GRUB theme
+slots are a JPEG conversion of it because theme.txt says
+desktop-image: "background.jpg" in both themes and the goal is to change
+the artwork, not the theme configuration.
+
+syslinux/splash.png being a JPEG with a .png extension is fixed by this
+too: it is a real PNG now, which is what vesamenu.c32 is being handed by
+MENU BACKGROUND in syslinux/archiso_head.cfg.
+
+Not verified: no ISO build was run for this change. The files are
+validated by type/size (PNG 1920x1080 and baseline JPEG 1920x1080) and
+GRUB already insmods both png and jpeg in grub/grub.cfg, so both formats
+load. A boot test of the resulting ISO is still the real proof.
