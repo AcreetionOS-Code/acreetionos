@@ -1,0 +1,26 @@
+Why this change was made.
+
+The laptop booted acreetion-anim (Theme=acreetion-anim in its
+/etc/plymouth/plymouthd.conf) while the repo shipped Theme=acreetion and
+only the static theme directory. So the distro's boot splash was a still
+image and not the logo the maintainer's own machine actually boots with.
+
+The 25 theme files were copied verbatim off the machine's
+/usr/share/plymouth/themes/acreetion-anim/ and verified byte-for-byte by
+md5 before committing -- nothing regenerated or edited, so what the ISO
+ships is exactly what is running on the laptop.
+
+The plymouthd.conf flip keeps the diff to one line and preserves the
+file's CRLF line endings. The static acreetion theme is deliberately left
+in place so the boot splash falls back to it if the script theme ever
+fails to load; the 2889x2889 static image cleanup is separate
+(bug/plymouth-image-resolution).
+
+Not copied: generate-frames.py, which exists on the stale
+features/plymouth-animated-splash branch (based on old main) but is not on
+the machine. If the frame generator should live in the tree it belongs in
+its own change.
+
+Not verified: no ISO build and no boot test was run. The artwork and
+script are the ones already proven on the machine's own boot, which is
+the reference for how it looks.
