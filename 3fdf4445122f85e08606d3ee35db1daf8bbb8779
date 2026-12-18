@@ -1,0 +1,13 @@
+VM boot test caught this before merge: vesamenu stays in its default 640x480
+VBE mode because syslinux/archiso_head.cfg sets no MENU RESOLUTION. It
+silently refuses to draw a background larger than the screen, so the
+1920x1080 splash.png left the BIOS menu black.
+
+Confirmed in a QEMU BIOS boot of the combined ISO (menu over black) and
+with a standalone vesamenu test: 640x480 background drew at 640x480;
+800x600, 1024x768, 1280x800 and 1920x1080 backgrounds drew only when
+MENU RESOLUTION matched them, otherwise black.
+
+Fix is a 640x480 PNG downscale of the same 1920x1080 wallpaper, so the
+menu keeps its default mode and works on legacy BIOSes whose VBE tops
+out lower than 1080p. GRUB (UEFI) still gets the full 1920x1080 splash.,
