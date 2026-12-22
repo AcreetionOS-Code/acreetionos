@@ -1,0 +1,32 @@
+Why this change was made.
+
+The PNG frame sets were lossless and looked right but cost 370 MB of
+squashfs for a boot splash. The animation is smooth painted artwork with
+mostly static pixels, so inter-frame video compression shrinks it by ~40x:
+three loops at 1080/1440/2160 are 9 MB total and 49-51 dB PSNR against the
+lossless frames (visually identical), while still giving native pixels on
+each panel height with the same boolean-check selection as before.
+
+The plugin is built by customize_airootfs.sh inside the ISO chroot rather
+than committed as a binary: it links libavcodec/libavformat/libswscale and
+libply, and those sonames move with Arch updates. ffmpeg is added to
+packages.x86_64; base-devel/gcc are already in the list. The decoded BGRA
+frame goes straight into plymouth's ARGB32 pixel buffer (alpha forced
+opaque) - no PNG round trip.
+
+Playback loops by seeking to 0 and flushing the decoder at EOF. Timing
+comes from the container's frame rate (50/3 fps = 60 ms, same as the gif),
+so the plugin does not hardcode a speed that could drift if the video is
+regenerated.
+
+Verified in plymouthd on Xvfb (RANDR disabled) with the plugin compiled:
+- 1920x1080, 2160x1080, 2560x1080: 1080 loop, frame matches source frame at
+  49.3-49.8 dB, centred, pure black outside; frames advance
+- 2560x1440, 3440x1440: 1440 loop, 50.0-50.2 dB, centred, black outside
+- 3840x2160: 2160 loop, 51.0 dB, centred, black outside
+- 1080x1920 portrait: 1080 loop, 49.8 dB, centred
+- 1280x720 (unmatched): 1080 loop cover-cropped full screen, as before
+- no script/plugin load errors; RSS flat over the run (135 MB at 1080p,
+  181 MB at 3440x1440, 273 MB at 4K including plymouth + x11 renderer)
+
+Not verified: a real DRM/framebuffer boot on hardware or a full ISO build.
