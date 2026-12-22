@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #stage {
+    position: relative;
+    width: 2160px;
+    height: 2160px;
+    background: #000;
+    overflow: hidden;
+    transform: translateZ(0);
+  }
+  #bg, #planet-overlay {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+    user-select: none;
+    pointer-events: none;
+  }
+  #bg { z-index: 0; }
+  #stars { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  #atmo {
+    position: absolute; inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    background: radial-gradient(circle 712.02px at 1080.0px 1035.0px,
+      rgba(46,204,113,0) 58%,
+      rgba(70,225,150,0.16) 80%,
+      rgba(46,204,113,0.05) 92%,
+      rgba(46,204,113,0) 100%);
+    opacity: 0.6;
+  }
+  #planet-overlay {
+    z-index: 4;
+    clip-path: circle(531.36px at 1080.0px 1035.0px);
+  }
+  #rocket-wrap {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 1748px;
+    height: auto;
+    transform-origin: center center;
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+  #rocket {
+    display: block;
+    width: 1748px;
+    height: auto;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: drop-shadow(0 0 18px rgba(150,210,255,0.22)) drop-shadow(0 0 42px rgba(60,130,255,0.14));
+  }
+  #flame-glow {
+    position: absolute;
+    left: 50%;
+    top: 76%;
+    width: 30%;
+    height: 42%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(255,150,110,0.34) 0%, rgba(255,95,65,0.16) 38%, rgba(255,70,45,0.0) 68%);
+    mix-blend-mode: screen;
+    pointer-events: none;
+    filter: blur(26px);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="bg" src="bg-2160.png" alt="">
+  <canvas id="stars" width="2160" height="2160"></canvas>
+  <div id="atmo"></div>
+  <div id="rocket-wrap">
+    <div id="flame-glow"></div>
+    <img id="rocket" src="rocket.svg" alt="">
+  </div>
+  <img id="planet-overlay" src="bg-2160.png" alt="">
+</div>
+<script>
+const W = 2160;
+const T = 5.6;              // rocket choreography loop, same as rocket-stage.js
+const LOOP = 6.0;           // total loop, matches the 100-frame 60 ms gif
+const PCX = 0.5, PCY = 230 / 480;
+const RX = 178 / 480, RY = 58 / 480, TILT = -6 * Math.PI / 180;
+const BASE_FRACTION = 0.2765;               // rocket-stage.css width
+const MAX_SCALE = 404 / 138;                // approach end scale
+const BASE_W = BASE_FRACTION * W;
+const MAXW = Math.round(BASE_W * MAX_SCALE);
+document.getElementById('rocket').style.width = MAXW + 'px';
+document.getElementById('rocket-wrap').style.width = MAXW + 'px';
+
+function orbit(deg) {
+  const th = deg * Math.PI / 180;
+  const ex = RX * Math.cos(th), ey = RY * Math.sin(th);
+  const ct = Math.cos(TILT), st = Math.sin(TILT);
+  return { x: PCX + ex * ct - ey * st, y: PCY + ex * st + ey * ct, d: Math.sin(th) };
+}
+function smoother(u) { return u - Math.sin(2 * Math.PI * u) / (2 * Math.PI); }
+function lerp(a, b, u) { return a + (b - a) * u; }
+const FRONT = orbit(450);
+
+function pose(t) {
+  let x, y, s, o = 1, behind = false, p, u, e;
+  if (t < 0.8) {
+    u = t / 0.8; e = 1 - (1 - u) * (1 - u);
+    p = orbit(190);
+    const mt = 1 - e;
+    x = mt * mt * -0.0958 + 2 * mt * e * 0.1083 + e * e * p.x;
+    y = mt * mt * 0.20 + 2 * mt * e * 0.175 + e * e * p.y;
+    s = lerp(60 / 138, (104 + 34 * p.d) / 138, e);
+    o = Math.min(1, t / 0.3);
+  } else if (t < 3.1) {
+    u = (t - 0.8) / 2.3;
+    p = orbit(190 + 260 * smoother(u));
+    x = p.x; y = p.y;
+    s = (104 + 34 * p.d) / 138;
+    behind = p.d < 0;
+  } else if (t < 4.0) {
+    const ph = 2 * Math.PI * (t - 3.1) / 0.9;
+    x = FRONT.x;
+    y = FRONT.y + (4.5 / 480) * Math.sin(ph);
+    s = 1 + (3 / 138) * Math.sin(ph);
+  } else if (t < 5.15) {
+    u = (t - 4.0) / 1.15; e = Math.pow(u, 2.2);
+    x = lerp(FRONT.x, 0.5, e);
+    y = lerp(FRONT.y, 0.525, e);
+    s = lerp(1, MAX_SCALE, e);
+  } else if (t < T) {
+    x = 0.5; y = 0.525; s = MAX_SCALE;
+    o = 1 - (t - 5.15) / 0.45;
+  } else {
+    x = 0.5; y = 0.525; s = MAX_SCALE; o = 0;
+  }
+  return { x, y, s, o, behind };
+}
+
+// deterministic twinkling stars, all frequencies integer cycles per LOOP so
+// the loop seam is invisible
+const canvas = document.getElementById('stars');
+const ctx = canvas.getContext('2d');
+let seed = 0x5eed1234;
+function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+const stars = [];
+const CX = 1080.0, CY = 1035.0, R = 531.36;
+const moonX = 0.815 * W, moonY = 0.215 * W, moonR = 0.115 * W;
+for (let i = 0; i < 240; i++) {
+  const x = rnd() * W, y = rnd() * W;
+  const dpx = Math.hypot(x - CX, y - CY);
+  const dmoon = Math.hypot(x - moonX, y - moonY);
+  if (dpx < R * 1.08 || dmoon < moonR * 1.1) continue;
+  stars.push({
+    x, y,
+    r: 0.55 + rnd() * 1.8,
+    b: 0.25 + rnd() * 0.65,
+    f: 4 + Math.floor(rnd() * 5),       // integer cycles per 6 s loop
+    ph: rnd() * Math.PI * 2,
+  });
+}
+const tint = ['235,245,240', '190,235,215', '255,255,255', '240,230,190', '200,220,255'];
+
+function drawStars(t, dim) {
+  ctx.clearRect(0, 0, W, W);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < stars.length; i++) {
+    const s = stars[i];
+    const tw = 0.72 + 0.28 * Math.sin(2 * Math.PI * s.f * t / LOOP + s.ph);
+    const a = s.b * tw * dim;
+    ctx.fillStyle = 'rgba(' + tint[i % tint.length] + ',' + a.toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+const wrap = document.getElementById('rocket-wrap');
+const glow = document.getElementById('flame-glow');
+const atmo = document.getElementById('atmo');
+
+window.setTime = function (t) {
+  t = ((t % LOOP) + LOOP) % LOOP;
+  const p = pose(t);
+  const k = (p.s * BASE_W) / MAXW;
+  wrap.style.transform =
+    'translate(-50%,-50%) translate(' +
+    ((p.x - 0.5) * W).toFixed(3) + 'px,' + ((p.y - 0.5) * W).toFixed(3) +
+    'px) scale(' + k.toFixed(5) + ')';
+  wrap.style.opacity = p.o.toFixed(4);
+  wrap.style.zIndex = p.behind ? 3 : 5;
+  // soft flickering plume glow, scaled with the rocket
+  const flick = 0.72 + 0.18 * Math.sin(2 * Math.PI * 7 * t / LOOP) + 0.10 * Math.sin(2 * Math.PI * 11 * t / LOOP + 1.3);
+  glow.style.opacity = (p.o * (0.55 + 0.45 * flick)).toFixed(4);
+  // planet atmosphere breathing: 2 full cycles per loop
+  const breathe = 0.5 + 0.5 * Math.sin(2 * Math.PI * 2 * t / LOOP - Math.PI / 2);
+  atmo.style.opacity = (0.42 + 0.30 * breathe).toFixed(4);
+  drawStars(t, 1.0);
+};
+window.setTime(0);
+</script>
+</body>
+</html>

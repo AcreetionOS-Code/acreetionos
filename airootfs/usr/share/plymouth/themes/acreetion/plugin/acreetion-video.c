@@ -501,8 +501,12 @@ show_splash_screen (ply_boot_splash_plugin_t *plugin,
 
                 if (native)
                 {
-                        out_width = height;
-                        out_height = height;
+                        /* native height match: use the video's own dimensions
+                         * 1:1. Square videos center on the panel with black
+                         * sides; widescreen 16:9 loops fill 16:9 panels and
+                         * center with black sides on 18:9/21:9 panels. */
+                        out_width = plugin->video.in_width;
+                        out_height = plugin->video.in_height;
                 }
                 else
                 {

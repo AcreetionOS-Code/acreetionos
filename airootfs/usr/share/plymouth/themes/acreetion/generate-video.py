@@ -1,102 +1,159 @@
 #!/usr/bin/env python3
-"""Build the AcreetionOS animated boot logo video loops for plymouth.
+"""Render the AcreetionOS animated boot logo loops for plymouth.
 
-The plymouth theme is a small C plugin (plugin/acreetion-video.c) that plays
-a VP9 loop; this script turns the site's rocket-blastoff.gif (the animated
-AcreetionOS logo from the website hero) into those loops:
+The plymouth theme is the small C plugin in plugin/acreetion-video.c playing
+three VP9 WebM loops (video/1080.webm, 1440.webm, 2160.webm).
+This script rebuilds them from scratch, remastering the old 600x600 16.7 fps
+gif into a real 4K 60 fps brand animation:
+
+  1. Background: gif frame 0 (planet, moon, nebula, no rocket) is upscaled in
+     premultiplied alpha to 2160x2160 with Lanczos, then run through a guided
+     filter to remove the 256-colour gif posterisation/banding, with a tiny
+     static film grain to keep gradients from re-banding.
+  2. Rocket: assets/rocket.svg (vector trace of the AcreetionOS rocket) at
+     1748 px, repositioned every frame with the exact orbit/hover/approach
+     choreography from the website's rocket-stage.js - no rotation, clean
+     transforms - so the motion is a genuine 60 fps curve instead of 16.7 fps
+     gif frames or motion-interpolated smears.
+  3. Playwright renders assets/stage.html (background, planet overlay for the
+     behind-the-planet pass, twinkling stars with integer cycles per loop,
+     atmosphere breathing, soft plume glow) at 2160x2160, 360 frames / 6.0 s
+     -> JPEG q100 frames.
+  4. ffmpeg encodes VP9 profile 0 yuv420p WebM at 60 fps, crf 10: 2160 direct,
+     1440 and 1080 from the same master with Lanczos scaling. VP9/yuv420p is
+     deliberate: VLC with its default plugins has no H.264 (avcodec) decoder
+     and no I444 converter; VP9 profile 0 plays in VLC and ffmpeg alike.
 
     python3 generate-video.py [path/to/rocket-blastoff.gif]
 
-Writes video/1080.webm, video/1440.webm and video/2160.webm next to this script.
-The artwork is square, so one loop per short-edge height covers every aspect
-ratio: 1080 covers 1920x1080 (16:9), 2160x1080 (18:9), 2560x1080 (21:9);
-1440 covers 2560x1440 and 3440x1440; 2160 covers 3840x2160 and 5120x2160.
-The plugin boolean-checks the panel's short edge at boot and picks the loop.
-
-Each gif frame is first upscaled in premultiplied alpha and flattened onto
-black (the gif stores transparent pixels as light grey - resizing straight
-RGBA bleeds that into the circular edge as a halo), then the PNG frames are
-encoded with libvpx-vp9 yuv420p crf 12 in WebM. VP9/yuv420p was picked after
-the H.264 version would not open in VLC: VLC's default install has the vpx
-plugin (VP9) but not the optional avcodec plugin, so H.264 says "Codec not
-supported". VP9 profile 0/yuv420p is what VLC's libvpx decoder handles
-without a chroma converter gap. That comes out at ~44 dB PSNR against the
-lossless frames while dropping three sets of 100 PNGs from 370 MB to about
-3 MB of video.
-
-The loop is exactly 50/3 fps (60 ms per gif frame). The plugin reads the
-container frame rate, so if the gif is ever re-exported at another speed
-this fails here rather than silently playing at the wrong speed.
+Needs: python3 + numpy, scipy, Pillow, playwright; Chromium (system
+`chromium` or a Playwright-managed browser); ffmpeg with libvpx-vp9.
+Everything is deterministic except Chromium's JPEG encoder.
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ProcessPoolExecutor
-from functools import partial
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import uniform_filter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..', '..', '..'))
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO_ROOT, 'rocket-blastoff.gif')
-EXPECTED_MS = 60
-FPS = '50/3'  # 60 ms per frame, same as the gif
-SIZES = [1080, 1440, 2160]  # short-edge heights the plugin boolean-checks for
+MASTER = 2160
+FPS = 60
+LOOP_SECONDS = 6.0
+N_FRAMES = int(round(FPS * LOOP_SECONDS))  # 360
+SIZES = [2160, 1440, 1080]
 
-def render_frame(i, tmp_dir):
-    im = Image.open(SRC)
-    im.seek(i)
-    delay = im.info.get('duration')
-    if delay != EXPECTED_MS:
-        return f'frame {i} lasts {delay} ms, video expects {EXPECTED_MS} ms'
 
-    rgba = np.array(im.convert('RGBA'))
-    a = rgba.astype(np.float64)
-    alpha = a[..., 3:4] / 255.0
-    premult = np.clip(a[..., :3] * alpha, 0, 255).round().astype(np.uint8)
-    base = Image.fromarray(premult, 'RGB')
+def box(x, r):
+    return uniform_filter(x, size=2 * r + 1, mode='reflect')
 
-    for size in SIZES:
-        # level 1: these are temp inputs for the encoder, no reason to spend
-        # minutes deflating them harder
-        out = os.path.join(tmp_dir, str(size), f'rocket-{i:02d}.png')
-        base.resize((size, size), Image.LANCZOS).save(out, 'PNG', compress_level=1)
-    return None
+
+def build_background(tmp, gif_path):
+    """Frame 0 of the gif, upscaled and debanded.
+
+    The gif is 256 colours, so the planet/nebula gradients are posterised
+    into visible bands. A guided filter (luminance guide) smooths those
+    bands while keeping the planet limb, moon and star points sharp; then a
+    static 0.8/255 grain keeps VP9 from re-banding the dark space gradients.
+    """
+    im = Image.open(gif_path)
+    if im.format != 'GIF':
+        sys.exit(f'{gif_path} is not a GIF (got {im.format})')
+    im.seek(0)
+    rgba = np.array(im.convert('RGBA')).astype(np.float64)
+    alpha = rgba[..., 3:4] / 255.0
+    premult = np.clip(rgba[..., :3] * alpha, 0, 255).round().astype(np.uint8)
+    base = Image.fromarray(premult, 'RGB').resize((MASTER, MASTER), Image.LANCZOS)
+
+    img = np.array(base).astype(np.float32) / 255.0
+    gray = img[..., 0] * 0.299 + img[..., 1] * 0.587 + img[..., 2] * 0.114
+    r, eps = 14, 0.004
+    mean_i = box(gray, r)
+    var_i = box(gray * gray, r) - mean_i * mean_i
+    out = np.empty_like(img)
+    for c in range(3):
+        p = img[..., c]
+        mean_p = box(p, r)
+        cov = box(gray * p, r) - mean_i * mean_p
+        a = cov / (var_i + eps)
+        b = mean_p - a * mean_i
+        out[..., c] = box(a, r) * gray + box(b, r)
+    out = np.clip(out, 0, 1)
+    rng = np.random.default_rng(1234)
+    out = np.clip(out + rng.normal(0, 0.8 / 255.0, out.shape).astype(np.float32), 0, 1)
+    Image.fromarray((out * 255).round().astype(np.uint8)).save(
+        os.path.join(tmp, 'bg-2160.png'))
+    return im.n_frames
+
+
+def render_frames(tmp, gif_frames):
+    from playwright.sync_api import sync_playwright
+
+    frames_dir = os.path.join(tmp, 'frames')
+    os.makedirs(frames_dir, exist_ok=True)
+    shutil.copy(os.path.join(HERE, 'assets', 'rocket.svg'), os.path.join(tmp, 'rocket.svg'))
+    shutil.copy(os.path.join(HERE, 'assets', 'stage.html'), os.path.join(tmp, 'stage.html'))
+
+    chromium = None
+    for candidate in ('/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'):
+        if os.path.exists(candidate):
+            chromium = candidate
+            break
+    launch_args = ['--no-sandbox', '--disable-gpu']
+    with sync_playwright() as p:
+        kwargs = {'headless': True, 'args': launch_args}
+        if chromium:
+            kwargs['executable_path'] = chromium
+        browser = p.chromium.launch(**kwargs)
+        page = browser.new_page(viewport={'width': MASTER, 'height': MASTER},
+                                device_scale_factor=1)
+        page.goto('file://' + os.path.join(tmp, 'stage.html'))
+        page.wait_for_load_state('networkidle')
+        page.wait_for_timeout(250)
+        for i in range(N_FRAMES):
+            page.evaluate(f'window.setTime({i / FPS})')
+            data = page.screenshot(type='jpeg', quality=100)
+            with open(os.path.join(frames_dir, f'f{i:04d}.jpg'), 'wb') as f:
+                f.write(data)
+        browser.close()
+    return frames_dir
+
+
+def encode(frames_dir, size, out):
+    cmd = [
+        'ffmpeg', '-y', '-loglevel', 'error',
+        '-framerate', str(FPS),
+        '-i', os.path.join(frames_dir, 'f%04d.jpg'),
+    ]
+    if size != MASTER:
+        cmd += ['-vf', f'scale={size}:{size}:flags=lanczos+accurate_rnd+full_chroma_int']
+    cmd += [
+        '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p',
+        '-crf', '10', '-b:v', '0',
+        '-deadline', 'good', '-cpu-used', '2', '-row-mt', '1',
+        '-an',
+        '-metadata:s:v:0', 'title=AcreetionOS boot logo',
+        out,
+    ]
+    subprocess.run(cmd, check=True)
 
 
 if __name__ == '__main__':
-    probe = Image.open(SRC)
-    if probe.format != 'GIF':
-        sys.exit(f'{SRC} is not a GIF (got {probe.format})')
-    n_frames = probe.n_frames
-
     outdir = os.path.join(HERE, 'video')
     os.makedirs(outdir, exist_ok=True)
-
     with tempfile.TemporaryDirectory(prefix='acreetion-video-') as tmp:
-        for size in SIZES:
-            os.makedirs(os.path.join(tmp, str(size)), exist_ok=True)
-
-        workers = min(8, os.cpu_count() or 1)
-        render = partial(render_frame, tmp_dir=tmp)
-        with ProcessPoolExecutor(max_workers=workers) as pool:
-            for error in pool.map(render, range(n_frames)):
-                if error:
-                    sys.exit(error)
-
+        gif_frames = build_background(tmp, SRC)
+        if gif_frames != 100:
+            print(f'warning: gif has {gif_frames} frames (expected 100);'
+                  ' timeline is authored for the 6.0 s loop anyway', file=sys.stderr)
+        frames_dir = render_frames(tmp, gif_frames)
         for size in SIZES:
             out = os.path.join(outdir, f'{size}.webm')
-            cmd = [
-                'ffmpeg', '-y', '-loglevel', 'error',
-                '-framerate', FPS,
-                '-i', os.path.join(tmp, str(size), 'rocket-%02d.png'),
-                '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p',
-                '-crf', '12', '-b:v', '0',
-                '-deadline', 'good', '-cpu-used', '2', '-row-mt', '1',
-                '-an',
-                out,
-            ]
-            subprocess.run(cmd, check=True)
+            encode(frames_dir, size, out)
             print(f'{out}: {os.path.getsize(out) / 1024 / 1024:.2f} MB')
