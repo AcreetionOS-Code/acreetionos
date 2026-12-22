@@ -1,0 +1,40 @@
+Why this change was made.
+
+The 600x600 gif source is upscaled 1.8x on a 1080p panel (2.4x on 1440p),
+so the splash was not native pixels. Pre-rendering the frame sets at the
+common panel heights lets the theme blit 1:1 on those displays; the
+boolean check uses the resolution plymouth reports at boot (Window.GetWidth
+/GetHeight) rather than hardcoding an aspect ratio, so 16:9, 18:9 and 21:9
+panels at the same height all match the same square artwork set and just
+center it on black.
+
+Artwork is square, so the set is chosen by the short edge: one 1080 set
+serves 1920x1080, 2160x1080 and 2560x1080 instead of three duplicate
+full-canvas sets, and 1440/2160 cover 1440p and 4K ultrawides too. When no
+set matches, the script falls back to the previous cover-scale/crop
+behaviour using the 600 set.
+
+Upscaling is done in premultiplied alpha because the gif stores transparent
+pixels as light grey; straight-alpha Lanczos bleeds that into the circular
+edge as a halo, the same problem the 1920x1080 static resize fixed before.
+Files are RGB PNG flattened onto black; palette quantization was tried and
+rejected because 256 colours banded on the planet gradients.
+
+Frames are loaded and released per tick instead of preloaded, which is what
+keeps the high-res sets affordable in RAM; verified RSS stays flat over 4 s
+at 1080p/1440p/4K and drops as buffers recycle (~100 / ~125 / ~200 MB with
+plymouth + x11 renderer).
+
+Verified by running the theme in plymouthd on Xvfb with RANDR disabled so
+GDK reports the real X screen size:
+- 1920x1080, 2160x1080, 2560x1080: screenshot pixels exactly match the
+  1080 set (frames 17/19/19 at ~1.5 s), centered with pure black outside
+- 2560x1440, 3440x1440: exact match to 1440 set, centered
+- 3840x2160: exact match to 2160 set, centered
+- 1080x1920 portrait: exact match to 1080 set, centered
+- 1280x720 (unmatched): fallback cover-crop fills the screen as before
+- animation advances in every run, no script parser/execution errors
+
+Not verified: a real DRM/framebuffer boot on hardware or the ISO build.
+Footprint: frames total 370 MB in the squashfs (1080 73M, 1440 107M,
+2160 180M), which is the cost of native pixels at those heights.
