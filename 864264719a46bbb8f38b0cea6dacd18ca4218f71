@@ -1,0 +1,18 @@
+Why this change was made.
+
+Natalie opened video/1080.mp4 in VLC and got 'Codec not supported'. VLC on
+this system only has the vpx, theora, dav1d, jpeg and png decoder plugins
+installed - no avcodec plugin, so H.264 cannot be decoded by VLC at all.
+A VP9 profile 1 / yuv444p test decoded but VLC could not convert I444 for
+its X11 output and showed black; VP9 profile 0 / yuv420p uses the standard
+I420 path and plays.
+
+Checked with cvlc: the final WebM opens the vpx decoder module and decodes
+all frames headless (vmem vout, no errors); ffmpeg/libavcodec (the plugin's
+own decoder) also decodes VP9. Re-ran the plymouthd/Xvfb harness with the
+rebuilt plugin at 1920x1080, 2160x1080, 2560x1440, 3840x2160 and 1280x720:
+frames advance, correct set picked by short edge, black outside on matched
+sizes, cover-crop on 720p, RSS flat and lower than the H.264 build
+(~117 MB at 1080p, ~136 MB at 1440p, ~203 MB at 4K).
+
+Size went from 9.0 MB of H.264 to 5.1 MB of VP9 WebM.
