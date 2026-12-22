@@ -1,0 +1,30 @@
+Why this change was made.
+
+Natalie asked for the boot videos to look professional and higher quality,
+not an upscaled 600x600 16.7 fps gif. The gif has only 100 frames at 16.7 fps
+and a 256-colour palette, so the old VP9 loop was soft and visibly banded in
+the planet gradients at 1440p/4K.
+
+The remaster separates what was worth keeping from the low-res gif: the
+planet/moon/nebula art is taken from gif frame 0, upscaled in premultiplied
+alpha and debanded with a guided filter; the rocket is the vector trace from
+the website (assets/rocket.svg, cleaned of two stray trace marks at the
+bottom-left corner) and moves along the same choreography already written
+for the live site (rocket-stage.js) at true 60 fps. Playwright renders the
+layered stage (background, planet overlay so the rocket passes behind the
+planet, twinkling stars with integer cycles per 6 s loop so the loop seam is
+invisible, breathing atmosphere, soft plume glow) at native 2160x2160.
+
+VP9 profile 0 yuv420p is kept so VLC on this distro plays it (VLC has the
+vpx plugin but no avcodec plugin, and its X11 output cannot convert I444).
+crf 10 at 60 fps raised the total from 5.1 MB to 18.6 MB - still 20x smaller
+than the 370 MB PNG frames.
+
+The plugin's native-match path now uses the video's own dimensions instead
+of assuming a square, so future widescreen loops would fill 16:9 without a
+plugin change; today's loops are square and center on black.
+
+Verified: Playwright rendered 360 frames; plugin harness at 1920x1080 and
+3840x2160 shows frames advancing, pure black outside, RSS flat (~116 MB /
+~203 MB); cvlc loads the vpx decoder and decodes the file. Not verified:
+real DRM/framebuffer boot or a full ISO build.
