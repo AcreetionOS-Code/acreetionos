@@ -1,0 +1,27 @@
+Why this change was made.
+
+The static splash used cover scaling (Math.Max), so it was only correct on
+16:9 panels. On 18:9 (2160x1080) and 21:9 (2560x1080, 3440x1440) the width
+ratio drove the scale, the square image overflowed vertically, and the
+theme cropped the top and bottom off the circular logo. Fit scaling with
+Math.Min plus a black window background keeps the whole artwork visible and
+proportional on every aspect ratio; on 1080p panels the scale is 1.8
+(1080x1080 centred) regardless of how wide the panel is, and 16:10/4:3
+scale by width.
+
+The animated logo the project already uses on the website (rocket-blastoff.gif,
+md5 2235c8f8b0207eca90142c053276b621) is now the boot splash instead of the
+static still. Plymouth's script theme can only load PNG, so generate-frames.py
+splits the gif into the 100 frames and asserts the 60 ms timing the script
+assumes. Each frame has binary alpha and <=255 opaque colours, so indexed PNG
+with a transparent slot 0 is byte-for-byte lossless and roughly half the size
+of RGBA.
+
+The unscaled frames live in an array and only the current frame is scaled
+onto the sprite, because storing all 100 scaled at 1080p would be ~470 MB.
+Peak image memory is 100 x 600x600 ARGB32 (~144 MB) plus one scaled frame.
+
+Verified: all 100 frames round-trip identical to the gif frames; script
+maths rendered to previews at 1920x1080, 2160x1080, 2560x1080, 3440x1440,
+1920x1200 and 1024x768, all centred with no crop. Not verified: an actual
+plymouth boot on the new theme (no ISO build / reboot).
