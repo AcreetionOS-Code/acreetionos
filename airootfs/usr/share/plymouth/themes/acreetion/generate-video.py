@@ -2,12 +2,12 @@
 """Build the AcreetionOS animated boot logo video loops for plymouth.
 
 The plymouth theme is a small C plugin (plugin/acreetion-video.c) that plays
-an H.264 loop; this script turns the site's rocket-blastoff.gif (the animated
+a VP9 loop; this script turns the site's rocket-blastoff.gif (the animated
 AcreetionOS logo from the website hero) into those loops:
 
     python3 generate-video.py [path/to/rocket-blastoff.gif]
 
-Writes video/1080.mp4, video/1440.mp4 and video/2160.mp4 next to this script.
+Writes video/1080.webm, video/1440.webm and video/2160.webm next to this script.
 The artwork is square, so one loop per short-edge height covers every aspect
 ratio: 1080 covers 1920x1080 (16:9), 2160x1080 (18:9), 2560x1080 (21:9);
 1440 covers 2560x1440 and 3440x1440; 2160 covers 3840x2160 and 5120x2160.
@@ -16,9 +16,13 @@ The plugin boolean-checks the panel's short edge at boot and picks the loop.
 Each gif frame is first upscaled in premultiplied alpha and flattened onto
 black (the gif stores transparent pixels as light grey - resizing straight
 RGBA bleeds that into the circular edge as a halo), then the PNG frames are
-encoded with libx264 yuv444p crf 12. That comes out at ~49-50 dB PSNR against
-the lossless frames while dropping three sets of 100 PNGs from 370 MB to
-about 9 MB of video.
+encoded with libvpx-vp9 yuv420p crf 12 in WebM. VP9/yuv420p was picked after
+the H.264 version would not open in VLC: VLC's default install has the vpx
+plugin (VP9) but not the optional avcodec plugin, so H.264 says "Codec not
+supported". VP9 profile 0/yuv420p is what VLC's libvpx decoder handles
+without a chroma converter gap. That comes out at ~44 dB PSNR against the
+lossless frames while dropping three sets of 100 PNGs from 370 MB to about
+3 MB of video.
 
 The loop is exactly 50/3 fps (60 ms per gif frame). The plugin reads the
 container frame rate, so if the gif is ever re-exported at another speed
@@ -83,14 +87,15 @@ if __name__ == '__main__':
                     sys.exit(error)
 
         for size in SIZES:
-            out = os.path.join(outdir, f'{size}.mp4')
+            out = os.path.join(outdir, f'{size}.webm')
             cmd = [
                 'ffmpeg', '-y', '-loglevel', 'error',
                 '-framerate', FPS,
                 '-i', os.path.join(tmp, str(size), 'rocket-%02d.png'),
-                '-c:v', 'libx264', '-pix_fmt', 'yuv444p',
-                '-crf', '12', '-preset', 'slow',
-                '-an', '-movflags', '+faststart',
+                '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p',
+                '-crf', '12', '-b:v', '0',
+                '-deadline', 'good', '-cpu-used', '2', '-row-mt', '1',
+                '-an',
                 out,
             ]
             subprocess.run(cmd, check=True)

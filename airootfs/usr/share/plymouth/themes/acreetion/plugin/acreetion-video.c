@@ -1,14 +1,17 @@
 /*
  * acreetion-video.c - AcreetionOS plymouth boot splash plugin
  *
- * Plays the animated AcreetionOS boot logo as a small looping H.264 video
- * instead of shipping hundreds of PNG frames. The frames version of this
- * theme was 370 MB of RGB PNGs for 1080p/1440p/4K; the three video loops are
- * ~9 MB total, and the video decoder is already on the system for VLC/media.
+ * Plays the animated AcreetionOS boot logo as a small looping VP9 WebM
+ * video instead of shipping hundreds of PNG frames. The frames version of
+ * this theme was 370 MB of RGB PNGs for 1080p/1440p/4K; the three video
+ * loops are a few MB total, and the decoder is already on the system (VLC's
+ * vpx plugin and ffmpeg both read VP9). VP9/yuv420p is deliberate: VLC with
+ * its default plugins has no H.264 (avcodec) decoder and no I444 converter,
+ * so an H.264 or yuv444p loop shows "Codec not supported" or a black video.
  *
  * Layout on boot, same rule as the script theme it replaces:
  *   read the pixel display size, take the short edge, boolean-check
- *   1080 / 1440 / 2160 -> pick video/<short-edge>.mp4 and blit it 1:1
+ *   1080 / 1440 / 2160 -> pick video/<short-edge>.webm and blit it 1:1
  *   centred on black; no match -> cover-scale (crop) the 1080 video, the
  *   old fallback behaviour.
  *
@@ -487,7 +490,7 @@ show_splash_screen (ply_boot_splash_plugin_t *plugin,
                         native = false;
                 }
 
-                snprintf (path, sizeof (path), "%s/%d.mp4",
+                snprintf (path, sizeof (path), "%s/%d.webm",
                           plugin->video_dir, height);
 
                 if (!video_open (&plugin->video, path))
