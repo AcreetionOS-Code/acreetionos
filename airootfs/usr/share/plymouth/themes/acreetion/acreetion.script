@@ -1,155 +1,29 @@
 # AcreetionOS Plymouth Theme Script
-#
-# Plays the 100-frame launch animation from the site's rocket-blastoff.gif
-# (60 ms per frame, the same speed as the gif). The gif is a 600x600 square
-# with a circular transparent edge; the theme fits that square inside the
-# panel and centres it on black, so the whole logo is visible on 16:9, 18:9
-# and 21:9 screens instead of being cropped.
-#
-# The previous version scaled to cover (Math.Max), which fits 16:9 and
-# nothing else: on 18:9 and 21:9 the width ratio won, the artwork grew
-# taller than the screen, and the top and bottom of the logo were cut off.
 
-Window.SetBackgroundTopColor(0, 0, 0);
-Window.SetBackgroundBottomColor(0, 0, 0);
-
+# Load the background image
+background_image = Image("acreetion.png");
 screen_width = Window.GetWidth();
 screen_height = Window.GetHeight();
 
-# every rocket-NN frame is the same 600x600; measure the first one
-probe_image = Image("rocket-00.png");
-image_width = probe_image.GetWidth();
-image_height = probe_image.GetHeight();
+# Get image dimensions
+image_width = background_image.GetWidth();
+image_height = background_image.GetHeight();
 
-# fit, do not cover: the shorter screen edge decides the scale, so the whole
-# circular artwork stays on screen and the spare area is black like the
-# artwork's own background. 1920x1080, 2160x1080 and 2560x1080 all scale by
-# height (1.8 -> 1080x1080), centred; 16:10 and 4:3 scale by width.
+# Calculate scaling to cover the entire screen while maintaining aspect ratio
 scale_width = screen_width / image_width;
 scale_height = screen_height / image_height;
-scale = Math.Min(scale_width, scale_height);
+scale = Math.Max(scale_width, scale_height);
 
-display_width = Math.Int(image_width * scale);
-display_height = Math.Int(image_height * scale);
+# Scale the image
+resized_background_image = background_image.Scale(image_width * scale, image_height * scale);
 
-# centre the fitted image on both axes
-x = Math.Int((screen_width - display_width) / 2);
-y = Math.Int((screen_height - display_height) / 2);
+# Center the image
+x = (screen_width - resized_background_image.GetWidth()) / 2;
+y = (screen_height - resized_background_image.GetHeight()) / 2;
 
-# preload every frame once; the sprite below only ever holds one scaled copy
-# at a time, otherwise 100 frames scaled to 1080p would eat ~470 MB of RAM
-rocket[0].image = Image("rocket-00.png");
-rocket[1].image = Image("rocket-01.png");
-rocket[2].image = Image("rocket-02.png");
-rocket[3].image = Image("rocket-03.png");
-rocket[4].image = Image("rocket-04.png");
-rocket[5].image = Image("rocket-05.png");
-rocket[6].image = Image("rocket-06.png");
-rocket[7].image = Image("rocket-07.png");
-rocket[8].image = Image("rocket-08.png");
-rocket[9].image = Image("rocket-09.png");
-rocket[10].image = Image("rocket-10.png");
-rocket[11].image = Image("rocket-11.png");
-rocket[12].image = Image("rocket-12.png");
-rocket[13].image = Image("rocket-13.png");
-rocket[14].image = Image("rocket-14.png");
-rocket[15].image = Image("rocket-15.png");
-rocket[16].image = Image("rocket-16.png");
-rocket[17].image = Image("rocket-17.png");
-rocket[18].image = Image("rocket-18.png");
-rocket[19].image = Image("rocket-19.png");
-rocket[20].image = Image("rocket-20.png");
-rocket[21].image = Image("rocket-21.png");
-rocket[22].image = Image("rocket-22.png");
-rocket[23].image = Image("rocket-23.png");
-rocket[24].image = Image("rocket-24.png");
-rocket[25].image = Image("rocket-25.png");
-rocket[26].image = Image("rocket-26.png");
-rocket[27].image = Image("rocket-27.png");
-rocket[28].image = Image("rocket-28.png");
-rocket[29].image = Image("rocket-29.png");
-rocket[30].image = Image("rocket-30.png");
-rocket[31].image = Image("rocket-31.png");
-rocket[32].image = Image("rocket-32.png");
-rocket[33].image = Image("rocket-33.png");
-rocket[34].image = Image("rocket-34.png");
-rocket[35].image = Image("rocket-35.png");
-rocket[36].image = Image("rocket-36.png");
-rocket[37].image = Image("rocket-37.png");
-rocket[38].image = Image("rocket-38.png");
-rocket[39].image = Image("rocket-39.png");
-rocket[40].image = Image("rocket-40.png");
-rocket[41].image = Image("rocket-41.png");
-rocket[42].image = Image("rocket-42.png");
-rocket[43].image = Image("rocket-43.png");
-rocket[44].image = Image("rocket-44.png");
-rocket[45].image = Image("rocket-45.png");
-rocket[46].image = Image("rocket-46.png");
-rocket[47].image = Image("rocket-47.png");
-rocket[48].image = Image("rocket-48.png");
-rocket[49].image = Image("rocket-49.png");
-rocket[50].image = Image("rocket-50.png");
-rocket[51].image = Image("rocket-51.png");
-rocket[52].image = Image("rocket-52.png");
-rocket[53].image = Image("rocket-53.png");
-rocket[54].image = Image("rocket-54.png");
-rocket[55].image = Image("rocket-55.png");
-rocket[56].image = Image("rocket-56.png");
-rocket[57].image = Image("rocket-57.png");
-rocket[58].image = Image("rocket-58.png");
-rocket[59].image = Image("rocket-59.png");
-rocket[60].image = Image("rocket-60.png");
-rocket[61].image = Image("rocket-61.png");
-rocket[62].image = Image("rocket-62.png");
-rocket[63].image = Image("rocket-63.png");
-rocket[64].image = Image("rocket-64.png");
-rocket[65].image = Image("rocket-65.png");
-rocket[66].image = Image("rocket-66.png");
-rocket[67].image = Image("rocket-67.png");
-rocket[68].image = Image("rocket-68.png");
-rocket[69].image = Image("rocket-69.png");
-rocket[70].image = Image("rocket-70.png");
-rocket[71].image = Image("rocket-71.png");
-rocket[72].image = Image("rocket-72.png");
-rocket[73].image = Image("rocket-73.png");
-rocket[74].image = Image("rocket-74.png");
-rocket[75].image = Image("rocket-75.png");
-rocket[76].image = Image("rocket-76.png");
-rocket[77].image = Image("rocket-77.png");
-rocket[78].image = Image("rocket-78.png");
-rocket[79].image = Image("rocket-79.png");
-rocket[80].image = Image("rocket-80.png");
-rocket[81].image = Image("rocket-81.png");
-rocket[82].image = Image("rocket-82.png");
-rocket[83].image = Image("rocket-83.png");
-rocket[84].image = Image("rocket-84.png");
-rocket[85].image = Image("rocket-85.png");
-rocket[86].image = Image("rocket-86.png");
-rocket[87].image = Image("rocket-87.png");
-rocket[88].image = Image("rocket-88.png");
-rocket[89].image = Image("rocket-89.png");
-rocket[90].image = Image("rocket-90.png");
-rocket[91].image = Image("rocket-91.png");
-rocket[92].image = Image("rocket-92.png");
-rocket[93].image = Image("rocket-93.png");
-rocket[94].image = Image("rocket-94.png");
-rocket[95].image = Image("rocket-95.png");
-rocket[96].image = Image("rocket-96.png");
-rocket[97].image = Image("rocket-97.png");
-rocket[98].image = Image("rocket-98.png");
-rocket[99].image = Image("rocket-99.png");
-
-rocket_sprite = Sprite();
-rocket_sprite.SetPosition(x, y, 0);
-first_frame = rocket[0].image.Scale(display_width, display_height);
-rocket_sprite.SetImage(first_frame);
-
-# 60 ms per frame at the script theme's ~50 Hz refresh rate = 3 ticks
-FRAME_TICKS = 3;
-FRAME_COUNT = 100;
-
-frame_ticks = 0;
-frame_idx = 0;
+# Create a sprite from the image and position it
+background_sprite = Sprite(resized_background_image);
+background_sprite.SetPosition(x, y, -100);
 
 # Message display (for boot messages)
 message_sprite = Sprite();
@@ -180,20 +54,9 @@ Plymouth.SetDisplayPasswordFunction(display_password_callback);
 Plymouth.SetDisplayQuestionFunction(display_message_callback);
 Plymouth.SetDisplayMessageFunction(display_message_callback);
 
-# Refresh handler: advance the animation and scale the current frame to the
-# fitted size. Keeping the unscaled frame loaded and scaling on demand is
-# what keeps the theme light on RAM.
+# Refresh handler
 fun refresh_callback() {
-    global.frame_ticks += 1;
-    if (frame_ticks >= FRAME_TICKS)
-      {
-        global.frame_ticks = 0;
-        global.frame_idx += 1;
-        if (frame_idx >= FRAME_COUNT)
-          global.frame_idx = 0;
-        frame_image = rocket[frame_idx].image.Scale(display_width, display_height);
-        rocket_sprite.SetImage(frame_image);
-      }
+    # Nothing to do
 }
 
 Plymouth.SetRefreshFunction(refresh_callback);
