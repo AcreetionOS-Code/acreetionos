@@ -1,8 +1,7 @@
 [Plymouth Theme]
 Name=AcreetionOS
 Description=AcreetionOS Plymouth Theme
-ModuleName=script
+ModuleName=acreetion-video
 
-[script]
-ImageDir=/usr/share/plymouth/themes/acreetion
-ScriptFile=/usr/share/plymouth/themes/acreetion/acreetion.script
+[acreetion-video]
+VideoDir=/usr/share/plymouth/themes/acreetion/video

@@ -270,6 +270,7 @@ pamac-gtk3
 
 # Media players
 vlc
+ffmpeg
 
 # System monitoring
 gnome-system-monitor
