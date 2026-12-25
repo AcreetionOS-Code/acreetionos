@@ -1,0 +1,1 @@
+Why: native builds tune artifacts for the build server's Xeon E5649 (Westmere, no AVX) — a 2010-era ISA that varies by build machine. That pins every shipped artifact to a 2010 baseline, makes the build non-reproducible across machines, and runs slower on modern CPUs. Native-tuned builds stay local to the box; shipped builds stay on the generic baseline. Per #23.
