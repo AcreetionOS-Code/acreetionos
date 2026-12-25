@@ -1,0 +1,43 @@
+Why these changes were made
+
+Root cause: Calamares was missing from the Cinnamon app menu. The
+.desktop entries for Calamares and the background-set (dd) helper were
+duplicated from a Discord template and never fully rewritten, so they
+still carried Discord's fields.
+
+Four violations, all caught by desktop-file-validate:
+- Name=Discord / Name[en_US]=Discord on the Calamares entry, so the
+  menu showed the wrong application name.
+- StartupWMClass=discord on all three original entries, tying each
+  window to Discord's WM_CLASS.
+- Icon= empty, so no icon rendered.
+- Categories=Installer, which is neither a registered main nor
+  additional category. The validator reports it as a hard error; this
+  is why Calamares never appeared under any menu section.
+
+Changes:
+- Added airootfs/usr/share/applications/calamares.desktop, made
+  byte-identical (md5 98430e1ddd5c446b95142ee8cf62d68b) to the
+  autostart copy at airootfs/root/.config/autostart/calamares.desktop
+  so the two cannot drift apart.
+- Set Name=Calamares, Icon=calamares, Categories=System; on both
+  Calamares copies. Icon=calamares was verified, not guessed: the
+  calamares-3.3.8-1 package in the personal repo ships
+  usr/share/icons/hicolor/scalable/apps/calamares.svg. Categories=System;
+  alone (not System;Utility;) because two main categories would render
+  the entry twice in the menu.
+- Fixed dd.desktop in both locations (cinnamon-configs and the root
+  autostart copy): removed StartupWMClass, set
+  Icon=preferences-desktop-wallpaper, Categories=Settings;DesktopSettings;.
+  This was deliberately a minimal three-field edit. postinstall.sh
+  copies this file into ~/.config/autostart and dd.sh deletes it from
+  there on first run, so it is a self-removing autostart entry, not a
+  menu file; its Name/Comment/GenericName and autostart keys were left
+  intact.
+
+All four files pass desktop-file-validate clean.
+
+Follow-up still open (not addressed here): airootfs/usr/bin/calamares.sh
+has no shebang, its first byte is a bare newline. Exec= targets it
+directly, so launch behavior depends on a per-launcher shell fallback.
+Tracked in issue #42.

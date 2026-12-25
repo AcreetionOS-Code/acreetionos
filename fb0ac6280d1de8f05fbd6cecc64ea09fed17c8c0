@@ -1,0 +1,32 @@
+Why this change was made.
+
+A static splash leaves the artwork's best hook unused: the flare plume
+under the eye is literally drawn as an exhaust plume. The animation is
+designed around Plymouth's script theme model rather than against it -
+prerender the expensive pixels as sprites, keep the per-refresh runtime
+to frame picking and opacity maths - which is how the stock script theme
+drives its pulse.
+
+The plume was separated from the artwork by colour signature plus a
+flood fill rather than a hand-drawn mask so the cut follows the real
+anti-aliased edges. The settled ignition frame is pixel-identical to the
+original plume (383 tip anti-aliasing pixels aside) on purpose: after
+the intro the splash must look exactly like the artwork, not like a
+washed-out copy of it.
+
+Frame count is a deliberate compromise. Twenty frames at 523x642 decode
+to roughly 27 MB, in line with the stock flare/glow themes; going to 40
+frames would double the resident cost for a smoothness difference
+invisible at boot speed, and 10 frames would make the head flicker.
+
+Timing uses the same ~50 Hz refresh assumption as the stock theme, and
+all sprites are scaled once at load off a shared cover-scale origin, so
+the theme works on any panel geometry without per-frame work.
+
+The static theme is left as the configured default on purpose: the
+animation should be seen on a real boot before it ships to everyone,
+and reverting is one plymouth-set-default-theme call.
+
+Verified by simulating the refresh loop frame-by-frame in Python against
+the real sprite files and rendering the mockup GIF attached to issue #46.
+No reboot was performed, per house rule on this machine.

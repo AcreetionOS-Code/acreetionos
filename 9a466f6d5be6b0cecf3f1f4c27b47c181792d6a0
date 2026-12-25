@@ -1,0 +1,1 @@
+Why: AcreetionOS had no lightweight internet CLI installer; ISO+Calamares requires local media. This Rust crate drives the standard Arch install tooling (parted/mkfs/pacstrap/arch-chroot/grub) over the network so the distro can be net-installed from any live env. Added under installer/cli with dry-run safety and documented usage.

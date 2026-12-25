@@ -1,0 +1,36 @@
+## Reset main to match release-1
+
+### Why this was needed
+The `main` branch had fallen behind `release-1` by ~20 commits. The `release-1` branch contained critical fixes that main was missing:
+- NVidia driver support fixes
+- Networking fixes (AMD NIC every-other-boot issue, persistent network config)
+- Calamares installer fixes
+- Post-install script fixes (pacman keyring, missing %)
+- Branding updates (logo, system info)
+- Firefox uBlock Origin package
+- Port forwarding fix (443 and 8448)
+
+Meanwhile, `main` had only 3 commits that `release-1` did not:
+- `bfc9c8e` — Edit packages.x86_64
+- `a436c6e` — Merge branch 'release-1' into 'main'
+- `f0583be` — updating to new gitlab
+
+### What was done
+1. Started from `main` (at `bfc9c8e`)
+2. Used `git merge --strategy=ours --no-commit --no-ff origin/release-1` to create the merge structure
+3. Used `git read-tree -u --reset origin/release-1` to force the working tree to match release-1 exactly
+4. Committed as a merge commit: `a97e721`
+
+### Verification
+- Tree hash of main: `d1ebfb60b32d14c7c1cbb774dc9394a095825acf`
+- Tree hash of release-1: `d1ebfb60b32d14c7c1cbb774dc9394a095825acf`
+- Trees match perfectly — no diff between branches
+- All prior main commits remain reachable in history
+- No force-push was used
+
+### Author
+Natalie Spiva <natalie@acreetionos.org>
+Date: 2026-07-18
+
+### Approval
+Verbally approved by @cobra3282000 (Darren) before execution.
