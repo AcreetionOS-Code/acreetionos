@@ -1,0 +1,1 @@
+why: podman was a workaround while US resolved/docker were broken. After fixing wg0 DNS, docker bridge forwarding, and the guard's chunked body handling, docker loads the 492MB builder image in 20s and runs distccd/build containers as natalie; verified FORCE_ROUTE=us tunnel compile and distccd owner label.
