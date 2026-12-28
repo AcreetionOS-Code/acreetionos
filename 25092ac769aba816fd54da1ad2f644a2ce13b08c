@@ -1,0 +1,1 @@
+why: full ISO build in the container needs the same package sources as the host local_server_build flow; base image only ships core/extra/multilib. Repos appended after deps install so archiso comes from matching archlinux packages.
