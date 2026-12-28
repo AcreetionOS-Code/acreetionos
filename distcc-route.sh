@@ -276,15 +276,27 @@ print_server_line() {
 sync_repo() {
   local s=$1 rdir
   rdir=$(remote_dir_for "$s")
+  # why: tar extraction overwrites files but never deletes ones removed from
+  # the repo. The local server's mirror still had airootfs/usr/bin/wifi-connection
+  # from before 3afbc66, which collided with the wifi-connection package during
+  # pacstrap. Clear the mirror first so it matches this checkout exactly.
+  # Keep the kernel-related entries us_build deliberately leaves on ssh-us.
   # why: same tar-over-ssh flow as local_server_build, only excluding build
   # artifacts so we don't ship an old work/ or out/ into the container.
   # zstd -1 instead of gzip: the repo is ~400MB and gzip -6 spent a full
   # minute of CPU per sync for no benefit over 1Gb LAN / WAN ssh.
+  local clean_cmd
+  clean_cmd="find '$rdir' -mindepth 1 -maxdepth 1 \
+    ! -name 'linux-*' ! -name 'staging*' ! -name '*.tar.xz' \
+    ! -name 'kernel-*-modules.tar.gz' ! -name 'dist' \
+    -exec rm -rf -- {} +"
+  # why sudo: a failed container build leaves work/ owned by root (mkarchiso
+  # runs as root in the container). Plain rm as natalie can't clear it.
   if [[ $s == local ]]; then
-    local_ssh "mkdir -p '$rdir'" || return 1
+    local_ssh "mkdir -p '$rdir' && echo '$SUDO_LOCAL_SERVER_PASSWORD' | sudo -S $clean_cmd" || return 1
     tar -I 'zstd -1' -cf - -C "$PWD" --exclude='./work' --exclude='./out' . | local_ssh "zstd -d | tar xf - -C '$rdir'"
   else
-    us_ssh "mkdir -p '$rdir'" || return 1
+    us_ssh "mkdir -p '$rdir' && echo '$US_SERVER_PASSWORD' | sudo -S $clean_cmd" || return 1
     tar -I 'zstd -1' -cf - -C "$PWD" --exclude='./work' --exclude='./out' . | us_ssh "zstd -d | tar xf - -C '$rdir'"
   fi
 }
@@ -502,6 +514,7 @@ container_on_tty "$ROUTE" run --rm --privileged --network host \
   -e "DISTCC_HOSTS=$DISTCC_HOSTS" \
   -e "DISTCC_VERBOSE=1" \
   -e "MAKE_JOBS=$JOBS" \
+  -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
   -v "$RESOLV_PATH:/etc/resolv.conf:ro" \
   -v "/home/$( [[ $ROUTE == local ]] && echo "$LOCAL_USER" || echo "$US_USER" )/builds:/builds" \
   -w "/builds/$PROJECT_NAME" \

@@ -45,7 +45,19 @@ case "${1:-build}" in
       make -j"${MAKE_JOBS:-$(nproc)}" CC="distcc gcc"
     fi
 
-    exec bash ./build.sh
+    # why: build.sh runs as container root, so ../ISO and out/ come out
+    # root-owned on the host mount. Hand them back to the invoking user so
+    # the ISO is not stuck behind sudo on the server. Don't exec: we need to
+    # run the chown after the build. Failed builds still leave root-owned
+    # work/ behind; distcc-route.sh's next sync clears the mirror with sudo.
+    set +e
+    bash ./build.sh
+    build_rc=$?
+    set -e
+    if [[ -n "${HOST_UID:-}" ]]; then
+      chown -R "${HOST_UID}:${HOST_GID:-$HOST_UID}" ../ISO ./out 2>/dev/null || true
+    fi
+    exit "$build_rc"
     ;;
   *)
     exec "$@"
