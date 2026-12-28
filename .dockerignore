@@ -1,0 +1,7 @@
+# why: the build context only needs the Containerfile and the entrypoint.
+# Sending the whole 400+ MB repo (airootfs, .git, installer, images) to
+# dockerd on every build was wasted I/O, especially over the WAN to the US box.
+*
+!Containerfile
+!container/
+!container/entrypoint.sh
