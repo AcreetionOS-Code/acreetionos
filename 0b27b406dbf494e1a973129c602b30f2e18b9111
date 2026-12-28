@@ -1,0 +1,3 @@
+why: local_server_build only ever uses 192.168.0.240 and the US EPYC sat idle. This gives builds a health-gated router (local preferred, US fallback, hard fail when both hot) without rewriting the old flow.
+
+Approach: same acreetionos-builder OCI image on both servers (Containerfile), distccd + build container from that image on host network. US cannot reach the local LAN, so the laptop opens an ephemeral ssh -R tunnel when US is the client and local is a healthy remote. US docker daemon currently has a wedged systemd-resolved stub (docker build cannot pull, docker load stalls), so US uses rootful podman on the same loaded image; local keeps docker. Makefile split compile/link because distcc only distributes -c, otherwise make ran entirely on localhost.
