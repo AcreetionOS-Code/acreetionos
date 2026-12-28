@@ -105,18 +105,19 @@ us_ssh() {
     -p "$US_SERVER_PORT" "$US_USER@$US_SERVER_ADDRESS" "$@"
 }
 
-# Container runtime per server:
-#   local -> docker (daemon healthy, image already built there)
-#   us    -> podman (rootful). US's docker daemon cannot resolve Docker Hub
-#            (systemd-resolved stub is wedged) and `docker load` of the ~500MB
-#            image stalls indefinitely behind its crash-looping containers
-#            (loader-playwright etc. restarting thousands of times). Podman
-#            runs the exact same OCI image from the same tar in ~20s and does
-#            not touch the running docker workloads. Same image, same flags.
+# Container runtime per server: docker on both again (US DNS/egress/load were
+# fixed in #27: wg0 per-link DNS reverted, DOCKER-USER accepts for docker
+# bridges, docker-socket-guard chunked body O(n^2) fixed).
+#
+# Why US docker runs as natalie without sudo: docker-socket-guard (SO_PEERCRED)
+# labels every container it creates with owner=<username> and refuses
+# destructive ops from anyone else — root running sudo docker got
+# "Forbidden: container owner is natalie" on natalie's containers. natalie is
+# in the docker group, and the guard labels her new containers owner=natalie.
+# Local has no guard and keeps the existing sudo docker path.
 runtime_for() {
   case "$1" in
-    local) printf 'docker' ;;
-    us)    printf 'podman' ;;
+    local|us) printf 'docker' ;;
     *) echo "runtime_for: unknown server $1" >&2; return 1 ;;
   esac
 }
@@ -130,7 +131,7 @@ container_on() {
   printf -v cmd '%q ' "$rt" "$@"
   case "$s" in
     local) local_ssh "echo '$SUDO_LOCAL_SERVER_PASSWORD' | sudo -S $cmd" ;;
-    us)    us_ssh "echo '$US_SERVER_PASSWORD' | sudo -S $cmd" ;;
+    us)    us_ssh "$cmd" ;;
   esac
 }
 
@@ -150,7 +151,7 @@ container_on_tty() {
     us)
       sshpass -p "$US_SERVER_PASSWORD" ssh "${US_SSH_OPTS[@]}" -tt \
         -p "$US_SERVER_PORT" "$US_USER@$US_SERVER_ADDRESS" \
-        "echo '$US_SERVER_PASSWORD' | sudo -S $cmd"
+        "$cmd"
       ;;
   esac
 }
@@ -302,17 +303,15 @@ sync_repo() {
 }
 
 stream_image_to_us() {
-  # why not just docker build on US: US systemd-resolved is currently wedged
-  # (127.0.0.53 stub times out), so dockerd on US cannot resolve Docker Hub to
-  # pull archlinux:latest. The local box can, so build there and ship the
-  # image over the same ssh path the repo sync uses.
+  # why build locally and ship instead of docker build on US: keeps one image
+  # build path (local), and US gets the exact image ID the local box built.
   log "streaming $IMAGE local -> US"
   local_ssh "echo '$SUDO_LOCAL_SERVER_PASSWORD' | sudo -S docker save '$IMAGE'" \
     | gzip -1 \
     | us_ssh "cat > /tmp/acreetionos-builder.tar.gz"
-  # podman load hangs on a stdin pipe the same way docker did with this
-  # daemon; load from a file instead.
-  us_ssh "gunzip -f /tmp/acreetionos-builder.tar.gz && echo '$US_SERVER_PASSWORD' | sudo -S podman load -i /tmp/acreetionos-builder.tar >/dev/null && rm -f /tmp/acreetionos-builder.tar"
+  # load from a file rather than a stdin pipe; as natalie so the socket guard
+  # accepts the request (image ops are also non-destructive).
+  us_ssh "gunzip -f /tmp/acreetionos-builder.tar.gz && docker load -i /tmp/acreetionos-builder.tar >/dev/null && rm -f /tmp/acreetionos-builder.tar"
 }
 
 ensure_image() {
@@ -333,8 +332,9 @@ ensure_image() {
 
 prepare_resolv_conf() {
   # why: the build container runs with --network host, so it would inherit
-  # the host's /etc/resolv.conf. US's systemd-resolved stub is dead, which
-  # would break pacman inside the container. Bind-mount a known-good one.
+  # the host's /etc/resolv.conf. Pin known-good resolvers so pacman inside the
+  # container never depends on the host resolver setup (US had a stale wg0
+  # per-link DNS that broke resolved; kept pinned as belt-and-suspenders).
   local s=$1 path
   local content='nameserver 9.9.9.9
 nameserver 1.1.1.1
