@@ -1,0 +1,1 @@
+why: first full ISO run through the router failed on a stale file in the pre-existing remote mirror. Second run showed failed container builds leave root-owned work/ that non-root sync could not clear. Mirror clean now runs as root on the server; entrypoint hands output ownership back to the invoking user.
