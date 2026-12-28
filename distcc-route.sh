@@ -358,6 +358,21 @@ local_egress_ip() {
   local_ssh "curl -fsS --max-time 5 https://ifconfig.me 2>/dev/null || true" 2>/dev/null | tr -d '[:space:]' || true
 }
 
+remote_ids() {
+  # why: the build container runs as root and chowns the ISO back; using this
+  # laptop's uid/gid gave natalie:UNKNOWN (local server is 1000:1000, US is
+  # 1001:1001, laptop gid is 1003). Ask the server where files are written.
+  local s=$1 out
+  if [[ $s == local ]]; then
+    out=$(local_ssh 'printf "%s:%s" "$(id -u)" "$(id -g)"' 2>/dev/null) || out=""
+  else
+    out=$(us_ssh 'printf "%s:%s" "$(id -u)" "$(id -g)"' 2>/dev/null) || out=""
+  fi
+  if [[ $out =~ ^[0-9]+:[0-9]+$ ]]; then
+    printf '%s' "$out"
+  fi
+}
+
 ensure_distccd() {
   local s=$1
   ensure_image "$s"
@@ -509,12 +524,19 @@ sync_repo "$ROUTE"
 # Build container: host network so distcc sees 127.0.0.1:* on both ends,
 # privileged because mkarchiso needs loop/squashfs mounts.
 RESOLV_PATH=$(prepare_resolv_conf "$ROUTE")
+HOST_IDS=$(remote_ids "$ROUTE") || HOST_IDS=""
+if [[ -z "$HOST_IDS" ]]; then
+  log "WARN: could not read remote uid:gid; ISO will stay root-owned"
+  HOST_IDS="0:0"
+fi
+HOST_UID="${HOST_IDS%%:*}"
+HOST_GID="${HOST_IDS##*:}"
 log "running build container on $ROUTE"
 container_on_tty "$ROUTE" run --rm --privileged --network host \
   -e "DISTCC_HOSTS=$DISTCC_HOSTS" \
   -e "DISTCC_VERBOSE=1" \
   -e "MAKE_JOBS=$JOBS" \
-  -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
+  -e "HOST_UID=$HOST_UID" -e "HOST_GID=$HOST_GID" \
   -v "$RESOLV_PATH:/etc/resolv.conf:ro" \
   -v "/home/$( [[ $ROUTE == local ]] && echo "$LOCAL_USER" || echo "$US_USER" )/builds:/builds" \
   -w "/builds/$PROJECT_NAME" \
