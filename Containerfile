@@ -22,6 +22,13 @@ RUN pacman -Syu --noconfirm \
       git make gcc distcc bash coreutils \
  && pacman -Scc --noconfirm
 
+# why: mkarchiso.sh passes -C ./pacman.conf AFTER the profile argument, and
+# mkarchiso's getopts stops at the first positional, so the ISO build actually
+# falls back to /etc/pacman.conf. On the host servers that file carries the
+# acreetion repos; mirror that here (core/extra/multilib from archlinux:latest
+# plus the repo's custom repos) so pacstrap resolves the same package set.
+RUN printf '\n[acreetionOSREPO-main]\nSigLevel = Optional\nServer = https://iso.acreetionos.org/repo-main/$arch\n\n[personal]\nSigLevel = Optional\nServer = https://iso.acreetionos.org/personal\n\n[acur]\nSigLevel = Optional\nServer = https://iso.acreetionos.org/acur\n' >> /etc/pacman.conf
+
 COPY container/entrypoint.sh /usr/local/bin/acreetion-entrypoint
 RUN chmod 755 /usr/local/bin/acreetion-entrypoint
 
