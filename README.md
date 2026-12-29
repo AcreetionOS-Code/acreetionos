@@ -1,51 +1,53 @@
-# AcreetionOS Linux Number 1
-# copyright 2025
-Welcome to AcreetionOS Linux, an open-source project aimed at providing the user a stable and up-to-date experience.
+# 🖥️ AcreetionOS Server
 
-Download ISO here: https://acreetionos.org
+**Headless server variant of AcreetionOS** — minimal, hardened, deployment-ready.
 
-## Project Overview
+Built from the same archiso foundation as the desktop variant, then stripped of all GUI
+components and packed with server-oriented tooling.
 
-AcreetionOS Linux is a community-driven effort to build a lightweight, versatile Linux distribution. AcreetionOS Linux is currently based on Arch Linux, but the future goal is to be a parallel* distribution with our own base. Our goal is to provide a solid foundation for both everyday users and developers, with a focus on simplicity, ease of use, and stability; all while keeping packages up to date.
+## 🎯 Purpose
 
-## Features
+AcreetionOS Server exists because I trust our OS enough to deploy it on our own
+infrastructure. No bloat, no X11/Wayland, no display manager — just a clean Arch base
+with the tools you actually need to run servers.
 
-- Lightweight base system
-- Standardized Package Selection
-- User-friendly installation process
-- x86_64 friendly.
+## 📦 What's Included
 
-## Getting Started
+| Category | Packages |
+|----------|----------|
+| **Web Serving** | nginx-mainline, apache, certbot |
+| **Databases** | mariadb, postgresql, redis, sqlite |
+| **Containers** | docker, docker-compose, containerd, buildkit |
+| **Monitoring** | prometheus, grafana, node_exporter, netdata |
+| **Networking** | bind, dnsmasq, wireguard-tools, nftables, frr, bird |
+| **Cloud Init** | cloud-init, cloud-guest-utils |
+| **Remote Access** | openssh, mosh, tigervnc |
+| **Backup** | restic, borg |
+| **Virtualization** | qemu-desktop, libvirt, edk2-ovmf |
 
-To get started with AcreetionOS Linux, you can:
+## 🚀 Build
 
-1. Download the latest ISO from our [Website](https://acreetionos.org)!
-2. Create a bootable USB drive using tools like [Etcher]("https://etcher.balena.io/#download-etcher"), [Rufus]("https://rufus.ie/en/"), or [Ventoy]("https://ventoy.net/en/index.html").
-3. Boot from the USB drive and follow the installation instructions
+```bash
+./build.sh
+```
 
-*     Ventoy MUST use GRUB MODE 2, if you use grub by its self will not boot correctly if at all.*
-## Contributing
+Output ISO lands in `../ISO/`.
 
-We welcome contributions from the community! Please see our [Contributing Guide]("https://github.com/AcreetionOS/AcreetionOSDocumentationPlan/blob/main/documentation/contributor-guide.md") file for guidelines on how to get involved.
+## 🔄 Mirrors
 
-## Roadmap
+| Platform | URL |
+|----------|-----|
+| GitHub | https://github.com/spivanatalie64/acreetionos-server |
+| GitLab.com | https://gitlab.com/sprungles/acreetionos-server |
+| GitLab (self-hosted) | https://gitlab.acreetionos.org/natalie/acreetionos-server |
+| Codeberg | https://codeberg.org/sprunglesontheberg/acreetionos-server |
 
-Our current goal is to release a stable distribution by the end of 2026. Check out our [project road map](https://github.com/cobra3282000/acreetionos/projects) for more details on upcoming features and milestones.
+## 📖 Documentation
 
-## Project Information
+Full documentation, deployment guides, and configuration references:
 
-- **Project Status:** In active development
-- **License:** GPL-3.0
-- **Maintainers:** Darren Clift (@cobra3282000), Johnathan Spiva (@sprunglesongithub) or (@Sprungles)
+➡️ **https://acreetionos.org/wiki.conf**
 
+## 📄 License
 
-## Contact
-
-For questions, suggestions, or support, please [open an issue](https://github.com/cobra3282000/acreetionos/issues) on our GitHub repository.
-
-Thank you for your interest in AcreetionOS Linux!
-
-
-## Definitions:
-
-*Parallel Distribution: A distribution similar to, but having a different goal and future goal set.
+GPL-3.0 — see [LICENSE](LICENSE).
