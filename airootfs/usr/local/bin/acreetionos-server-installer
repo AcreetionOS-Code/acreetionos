@@ -195,7 +195,11 @@ if [ "${BOOT_MODE}" == "uefi" ]; then
 else
     # BIOS + MBR
     parted -s "${DISK}" mklabel msdos
-    parted -s "${DISK}" mkpart "root" ext4 1MiB 100%
+    # why "primary" and not a name like the GPT branch: msdos labels need a
+    # partition type as the first argument. `mkpart root ext4 ...` dies with
+    # "invalid token: root / Expecting a partition type", and set -e killed the
+    # install right after writing the MBR (VM test 4).
+    parted -s "${DISK}" mkpart primary ext4 1MiB 100%
     parted -s "${DISK}" set 1 boot on
     
     sleep 2
