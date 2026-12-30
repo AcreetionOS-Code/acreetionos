@@ -410,8 +410,42 @@ chmod 440 /etc/sudoers.d/99-acreetionos
 rm -f /etc/sudoers.d/99-wheel 2>/dev/null || true
 
 # Configure mkinitcpio
-sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect modconf block filesystems keyboard)/' /etc/mkinitcpio.conf
-mkinitcpio -P >/dev/null 2>&1
+# why all of this: the linux package in our repos ships only
+# /usr/lib/modules/<kver>/{vmlinuz,modules} — no /boot/vmlinuz-linux, no
+# /etc/mkinitcpio.conf, no /etc/mkinitcpio.d preset. `mkinitcpio -P` exited
+# "No presets found" and set -e aborted the config here, leaving the disk
+# without bootloader, service enables, firewall or credentials marker (VM test 5).
+kver="$(ls /usr/lib/modules 2>/dev/null | head -n1 || true)"
+if [ ! -e /boot/vmlinuz-linux ] && [ -n "${kver}" ] && [ -f "/usr/lib/modules/${kver}/vmlinuz" ]; then
+    cp "/usr/lib/modules/${kver}/vmlinuz" /boot/vmlinuz-linux
+fi
+if [ ! -f /etc/mkinitcpio.conf ]; then
+    cat > /etc/mkinitcpio.conf << 'MKINITEOF'
+# written by acreetionos-server-installer — the repo linux package ships no
+# mkinitcpio config for the installed system
+MODULES=(ext4 ahci nvme)
+BINARIES=()
+FILES=()
+HOOKS=(base udev autodetect modconf block filesystems keyboard)
+COMPRESSION="xz"
+COMPRESSION_OPTIONS=(-9e)
+MKINITEOF
+else
+    sed -i 's/^HOOKS=.*/HOOKS=(base udev autodetect modconf block filesystems keyboard)/' /etc/mkinitcpio.conf
+fi
+if [ ! -f /etc/mkinitcpio.d/linux.preset ]; then
+    mkdir -p /etc/mkinitcpio.d
+    cat > /etc/mkinitcpio.d/linux.preset << 'MKPRESETEOF'
+# written by acreetionos-server-installer
+ALL_config="/etc/mkinitcpio.conf"
+ALL_kver="/boot/vmlinuz-linux"
+PRESETS=('default' 'fallback')
+default_image="/boot/initramfs-linux.img"
+fallback_image="/boot/initramfs-linux-fallback.img"
+fallback_options="-S autodetect"
+MKPRESETEOF
+fi
+mkinitcpio -P
 
 # Install bootloader
 if [ -d /sys/firmware/efi ]; then
@@ -443,7 +477,10 @@ systemctl enable acreetionos-firstboot.service >/dev/null 2>&1
 mkdir -p /etc/NetworkManager/conf.d
 echo "[main]" > /etc/NetworkManager/conf.d/hostname.conf
 echo "hostname-mode=config" >> /etc/NetworkManager/conf.d/hostname.conf
-ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+# why no resolv.conf symlink to the systemd-resolved stub here: inside the
+# chroot /run/systemd/resolve doesn't exist, so that symlink is dangling and
+# pacman in STEP 8 cannot resolve the repo host. The installer copies the live
+# system's working resolv.conf into the target before STEP 8 instead.
 
 # ── Firewall: Default SSH-only ─────────────────────────────────────
 # Ships locked down. Open what you need with acreetionos-wizard-firewall.
@@ -613,11 +650,28 @@ log "System scripts deployed."
 # Execute configuration in chroot — pass passwords as arguments
 arch-chroot "${INSTALL_DIR}" /root/chroot_config.sh "${ROOT_PASSWORD}" "${USER_PASSWORD}" 2>&1 | grep -v "^$" || true
 
+# why this check: the pipeline above ends in || true so a failed chroot_config
+# was invisible — VM test 5 installed almost nothing and still "succeeded".
+# chroot_config touches this marker as its last action; no marker = aborted.
+if [ ! -f "${INSTALL_DIR}/etc/acreetionos-server-installed" ]; then
+    err "chroot configuration did not finish (marker /etc/acreetionos-server-installed missing)"
+    exit 1
+fi
+
 # ==============================================================================
 # STEP 8: Install the full package set (optional, done post-config)
 # This installs packages that need the configured system
 # ==============================================================================
 info "Installing server packages..."
+
+# why copy these two from the live system: the target got the stock Arch
+# pacman.conf from the pacman package (no acreetion repos) and a resolv.conf
+# with no nameserver from pacstrap. Inside the chroot, pacman then had no
+# repo to talk to and no DNS — STEP 8 installed zero packages in VM test 5.
+# The live ISO's /etc/pacman.conf (mkarchiso -C) and working resolver are what
+# the target needs here.
+cp -f /etc/pacman.conf "${INSTALL_DIR}/etc/pacman.conf"
+cp -Lf /etc/resolv.conf "${INSTALL_DIR}/etc/resolv.conf"
 
 # why no server-packages.txt copy: the old source path was
 # /home/natalie/Projects/acreetionos-server/packages.x86_64, which only exists on
@@ -666,6 +720,14 @@ echo "[PKG] Server packages installed."
 ' || true
 
 log "Server packages installed."
+
+# why this check: both pacman calls end in `>/dev/null 2>&1 || true`, so a
+# failed package step looks like success. lightdm only comes from the desktop
+# list; if it's not there the step did not really run.
+if [ ! -x "${INSTALL_DIR}/usr/bin/lightdm" ]; then
+    err "desktop/server package install failed — lightdm missing in target"
+    exit 1
+fi
 
 # ==============================================================================
 # STEP 9: Enable display manager and graphical target
