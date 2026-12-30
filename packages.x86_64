@@ -221,7 +221,9 @@ buildkit
 ################################################################################
 prometheus
 grafana
-node_exporter
+# why prometheus-node-exporter: the repos carry Arch's package name; the
+# node_exporter name only exists in the AUR and the ISO build aborts on it
+prometheus-node-exporter
 netdata
 
 ################################################################################
@@ -232,7 +234,9 @@ dnsmasq
 nftables
 iptables-nft
 wireguard-tools
-frr
+# why frr is out: not in acreetionOSREPO-main/personal/acur and nothing in
+# them provides it. bird stays as the routing daemon. Put frr back when the
+# repos carry it, don't point pacman at Arch extra for one package.
 bird
 
 ################################################################################
@@ -333,7 +337,9 @@ ripgrep
 fd
 jq
 yq
-delta
+# why git-delta: Arch/repo package name for the delta pager; plain `delta`
+# is the AUR name and pacman can't find it -> ISO build aborts
+git-delta
 sd
 cheat
 tldr
@@ -348,15 +354,17 @@ bottom
 make
 cmake
 gcc
-gh
+# why github-cli: the repo carries the GitHub CLI under its package name;
+# `gh` is only a provides/binary name, not a target pacman can install
+github-cli
 glab
 httpie
 curlie
 
 # ── DATABASE CLIs ────────────────────────────────────────────────────────
-mycli
+# why mycli/usql are out: neither is in our repos and nothing provides them.
+# pgcli + mariadb + postgresql clients cover the same ground for now.
 pgcli
-usql
 
 # ── CONTAINER TOOLS ─────────────────────────────────────────────────────
 lazygit
@@ -368,8 +376,9 @@ lynis
 rkhunter
 chkrootkit
 fail2ban
+# why no clamav-freshclam: freshclam ships inside the clamav package in our
+# repos (and Arch's), a separate target does not exist
 clamav
-clamav-freshclam
 
 # ── LOG MANAGEMENT ───────────────────────────────────────────────────────
 lnav
