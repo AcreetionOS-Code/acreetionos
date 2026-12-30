@@ -241,10 +241,14 @@ log "Filesystems mounted."
 info "Installing base system (this may take a while)..."
 
 # Install base packages
+# why mkinitcpio in the base list: this repo's linux package doesn't depend on
+# it and base doesn't pull it in, so chroot_config's `mkinitcpio -P` was
+# "command not found" and set -e killed the config right there (VM test 6).
 pacstrap -K "${INSTALL_DIR}" \
     base \
     linux \
     linux-firmware \
+    mkinitcpio \
     sudo \
     grub \
     efibootmgr \
