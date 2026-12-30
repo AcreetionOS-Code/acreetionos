@@ -7,6 +7,9 @@ ConditionPathExists=!/etc/acreetionos-server-installed
 
 [Service]
 Type=oneshot
+# why: systemd services start with an empty environment; the installer's
+# `clear` needs TERM or set -e aborts it before it touches the disk.
+Environment=TERM=linux
 ExecStart=/usr/local/bin/acreetionos-server-installer
 ExecStartPost=/usr/bin/systemctl disable acreetionos-server-installer.service
 StandardOutput=journal+console

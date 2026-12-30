@@ -6,6 +6,12 @@
 # ==============================================================================
 set -euo pipefail
 
+# why: the systemd service and tty logins don't always carry TERM. banner()
+# runs `clear`, which exits non-zero without TERM, and set -e killed the whole
+# installer on line one (seen in the VM test: "TERM environment variable not
+# set", nothing written to disk).
+export TERM="${TERM:-linux}"
+
 # --- Color output ---
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -294,6 +300,15 @@ hwclock --systohc
 
 echo "root:${ROOT_PW}" | chpasswd
 
+# why: docker/libvirt/storage groups come from packages that are NOT installed
+# yet at this point. useradd -G fails on a missing group, the user never gets
+# created, and the following chpasswd kills the script under set -e — leaving
+# the install with no users, no bootloader, no services. Create the groups up
+# front; the packages join them later.
+for g in wheel docker libvirt systemd-journal postgres mysql http storage; do
+    groupadd -f "$g" 2>/dev/null || true
+done
+
 # Admin — full control
 useradd -m -G wheel,docker,libvirt,systemd-journal -s /bin/bash admin 2>/dev/null || true
 echo "admin:${ADMIN_PW}" | chpasswd
@@ -395,17 +410,20 @@ echo 'GRUB_DISABLE_SUBMENU=y' >> /etc/default/grub
 grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
 
 # ── Service Enablement ─────────────────────────────────────────────
-systemctl enable NetworkManager.service >/dev/null 2>&1
-systemctl enable sshd.service >/dev/null 2>&1
-systemctl enable systemd-resolved.service >/dev/null 2>&1
-systemctl enable chronyd.service >/dev/null 2>&1
-systemctl enable docker.service >/dev/null 2>&1
-systemctl enable libvirtd.service >/dev/null 2>&1
+# why || true on every enable: a unit whose package isn't installed yet makes
+# `systemctl enable` exit 1 and set -e aborts the whole config at this line.
+# chrony/docker/libvirt are installed later (STEP 8) and enabled in STEP 9.
+systemctl enable NetworkManager.service >/dev/null 2>&1 || true
+systemctl enable sshd.service >/dev/null 2>&1 || true
+systemctl enable systemd-resolved.service >/dev/null 2>&1 || true
 
 # Enable first-boot wizard (shows once, asks keep GUI or strip to TTY)
 systemctl enable acreetionos-firstboot.service >/dev/null 2>&1
 
 # ── Network ────────────────────────────────────────────────────────
+# why mkdir: NetworkManager doesn't guarantee /etc/NetworkManager/conf.d exists;
+# the redirect would fail and set -e would abort the config. No silent abort.
+mkdir -p /etc/NetworkManager/conf.d
 echo "[main]" > /etc/NetworkManager/conf.d/hostname.conf
 echo "hostname-mode=config" >> /etc/NetworkManager/conf.d/hostname.conf
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
@@ -475,7 +493,8 @@ scrape_configs:
       - targets: ['localhost:9090', 'localhost:9100']
 PROMEOF
 systemctl enable prometheus.service >/dev/null 2>&1 || true
-systemctl enable node_exporter.service >/dev/null 2>&1 || true
+# why prometheus-node-exporter: arch's package name; there is no node_exporter unit
+systemctl enable prometheus-node-exporter.service >/dev/null 2>&1 || true
 systemctl enable grafana.service >/dev/null 2>&1 || true
 echo '[Monitoring] Prometheus + Grafana configured and enabled.'
 
@@ -569,7 +588,9 @@ chmod 755 "${INSTALL_DIR}/usr/local/bin/acreetionos-"* 2>/dev/null || true
 mkdir -p "${INSTALL_DIR}/usr/local/share/acreetionos"
 cp -r /usr/local/share/acreetionos/* "${INSTALL_DIR}/usr/local/share/acreetionos/" 2>/dev/null || true
 mkdir -p "${INSTALL_DIR}/docs"
-cp -r /home/natalie/Projects/acreetionos-server/docs/* "${INSTALL_DIR}/docs/" 2>/dev/null || true
+# why: the docs live at /usr/local/share/acreetionos on the live ISO; the old
+# /home/natalie/Projects/... path only exists on the dev laptop
+cp -r /usr/local/share/acreetionos/*.txt "${INSTALL_DIR}/docs/" 2>/dev/null || true
 log "System scripts deployed."
 
 # Execute configuration in chroot — pass passwords as arguments
@@ -581,8 +602,9 @@ arch-chroot "${INSTALL_DIR}" /root/chroot_config.sh "${ROOT_PASSWORD}" "${USER_P
 # ==============================================================================
 info "Installing server packages..."
 
-# Copy the package list into the chroot for reference
-cp /home/natalie/Projects/acreetionos-server/packages.x86_64 "${INSTALL_DIR}/root/server-packages.txt" 2>/dev/null || true
+# why no server-packages.txt copy: the old source path was
+# /home/natalie/Projects/acreetionos-server/packages.x86_64, which only exists on
+# the dev laptop, never on the live ISO. Nothing to copy here.
 
 # Install the desktop and server packages
 arch-chroot "${INSTALL_DIR}" bash -c '
@@ -592,7 +614,7 @@ set -euo pipefail
 PACMAN_OPTS="--noconfirm --needed"
 
 # Install desktop environment
-pacman '"${PACMAN_OPTS}"' -S \
+pacman $PACMAN_OPTS -S \
     xorg-server xorg-xinit xorg-xrandr xorg-xrdb \
     mesa glu \
     xf86-input-libinput \
@@ -608,11 +630,11 @@ pacman '"${PACMAN_OPTS}"' -S \
     >/dev/null 2>&1 || true
 
 # Install server packages
-pacman '"${PACMAN_OPTS}"' -S \
+pacman $PACMAN_OPTS -S \
     nginx-mainline apache certbot certbot-nginx \
     mariadb postgresql redis sqlite \
     docker docker-compose containerd buildkit \
-    prometheus grafana node_exporter netdata \
+    prometheus grafana prometheus-node-exporter netdata \
     bind dnsmasq nftables wireguard-tools \
     nmap tcpdump traceroute mtr socat \
     cloud-init cloud-guest-utils \
@@ -634,6 +656,16 @@ log "Server packages installed."
 arch-chroot "${INSTALL_DIR}" bash -c '
 systemctl enable lightdm.service >/dev/null 2>&1 || true
 systemctl set-default graphical.target >/dev/null 2>&1 || true
+# why here and not in chroot_config: these units only exist after STEP 8 just
+# installed their packages; enabling them earlier silently did nothing.
+systemctl enable docker.service >/dev/null 2>&1 || true
+systemctl enable libvirtd.service >/dev/null 2>&1 || true
+systemctl enable chronyd.service >/dev/null 2>&1 || true
+systemctl enable prometheus.service >/dev/null 2>&1 || true
+systemctl enable prometheus-node-exporter.service >/dev/null 2>&1 || true
+systemctl enable grafana.service >/dev/null 2>&1 || true
+systemctl enable mariadb.service >/dev/null 2>&1 || true
+systemctl enable postgresql.service >/dev/null 2>&1 || true
 echo "[SVC] Display manager enabled, graphical target set."
 ' || true
 

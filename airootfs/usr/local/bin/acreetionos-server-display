@@ -2,6 +2,10 @@
 # Shows the installer status on tty1 during auto-installation
 set -euo pipefail
 
+# why: same TERM trap as the installer — clear fails without TERM and set -e
+# exits before the status display ever prints.
+export TERM="${TERM:-linux}"
+
 clear
 echo ""
 echo "  ╔══════════════════════════════════════════════════════════╗"
