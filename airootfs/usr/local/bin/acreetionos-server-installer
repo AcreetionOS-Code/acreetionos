@@ -70,7 +70,11 @@ banner
 
 # Wait for system to be ready
 info "Waiting for system to initialize..."
-systemctl is-system-running --wait 2>/dev/null || sleep 5
+# why not `systemctl is-system-running --wait`: this script runs as an enabled
+# multi-user.target oneshot with TimeoutStartSec=infinity, so systemd keeps the
+# system in 'starting' until THIS unit finishes. Waiting for 'running' inside it
+# deadlocks forever (seen in the VM test stuck on this exact line). Bounded wait.
+timeout 15 systemctl is-system-running --wait >/dev/null 2>&1 || true
 log "System ready."
 
 # Check we're in a live environment
