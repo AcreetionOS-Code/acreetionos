@@ -18,6 +18,14 @@ mkinitcpio-nfs-utils
 mkinitcpio-busybox
 mkinitcpio-systemd-tool
 mkinitcpio-openswap
+# why nbd: archiso_pxe_nbd hook in etc/mkinitcpio.conf.d/archiso.conf needs
+# nbd-client in the initramfs; without it mkinitcpio errors and customize_airootfs.sh
+# (set -e) aborts the whole ISO build
+nbd
+# why r8125-dkms: an install script in our repo adds r8125 to MODULES in the
+# archiso initramfs config. Without the module mkinitcpio fails with
+# "module not found: r8125" and the build stops. Same package main ships.
+r8125-dkms
 sudo
 dbus
 polkit
