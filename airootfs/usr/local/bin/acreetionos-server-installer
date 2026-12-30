@@ -95,24 +95,33 @@ if [ -e /run/archiso/bootmnt ]; then
 fi
 
 # Find candidate disks (non-ISO, non-loop, size > 10GB)
+# why the extra skips and the size floor: lsblk also lists fd0 (floppy), zram,
+# nbd and dm-* devices. In a QEMU VM fd0 sorted first, the installer "selected"
+# /dev/fd0, wipefs/dd failed quietly, parted then died with "Error opening
+# /dev/fd0: No such device or address" and set -e killed the whole install.
+# A real target is a plain block device with room for base + desktop + server.
 CANDIDATES=()
 while IFS= read -r line; do
-    dev="/dev/${line}"
+    name="${line%% *}"
+    size="${line##* }"
+    dev="/dev/${name}"
     if [ ! -b "${dev}" ]; then continue; fi
     # Skip the ISO device
     [[ "${dev}" == "${ISO_DEVICE}" ]] && continue
     # Skip if it contains the ISO mount
     if mountpoint -q /run/archiso/bootmnt 2>/dev/null; then
-        if findmnt -n -o SOURCE /run/archiso/bootmnt 2>/dev/null | grep -q "${line}"; then
+        if findmnt -n -o SOURCE /run/archiso/bootmnt 2>/dev/null | grep -q "${name}"; then
             continue
         fi
     fi
-    # Skip loop and ram devices
-    [[ "${line}" == loop* ]] && continue
-    [[ "${line}" == ram* ]] && continue
-    [[ "${line}" == sr* ]] && continue
+    # Skip loop, ram, cdrom, floppy and other virtual block devices
+    case "${name}" in
+        loop*|ram*|sr*|fd*|zram*|nbd*|dm-*) continue ;;
+    esac
+    # Must be at least 10 GiB
+    if [ "${size:-0}" -lt $((10 * 1024 * 1024 * 1024)) ]; then continue; fi
     CANDIDATES+=("${dev}")
-done < <(lsblk -d -n -o NAME 2>/dev/null)
+done < <(lsblk -d -n -b -o NAME,SIZE 2>/dev/null)
 
 if [ ${#CANDIDATES[@]} -eq 0 ]; then
     err "No suitable disk found! Please insert a disk and reboot."
