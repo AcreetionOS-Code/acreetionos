@@ -668,13 +668,37 @@ fi
 # ==============================================================================
 info "Installing server packages..."
 
-# why copy these two from the live system: the target got the stock Arch
-# pacman.conf from the pacman package (no acreetion repos) and a resolv.conf
-# with no nameserver from pacstrap. Inside the chroot, pacman then had no
-# repo to talk to and no DNS — STEP 8 installed zero packages in VM test 5.
-# The live ISO's /etc/pacman.conf (mkarchiso -C) and working resolver are what
-# the target needs here.
-cp -f /etc/pacman.conf "${INSTALL_DIR}/etc/pacman.conf"
+# why the pacman.conf is written out here instead of copied from the live ISO:
+# the live /etc/pacman.conf only points at /etc/pacman.d/mirrorlist*, and the
+# reflector.service enabled in the live ISO rewrites mirrorlist to Arch mirrors
+# (and empties mirrorlist2/3) while the installer runs — VM test 7: pacman in
+# the chroot ended up with Arch mirrors for acreetionOSREPO-main and no server
+# at all for personal/acur, so STEP 8 installed zero packages. Explicit Server
+# lines are immune to reflector. Same repo URLs as the repo's pacman.conf.
+cat > "${INSTALL_DIR}/etc/pacman.conf" << 'PACMANCONF'
+[options]
+Architecture = auto
+Color
+CheckSpace
+ParallelDownloads = 5
+SigLevel = Required DatabaseOptional
+LocalFileSigLevel = Optional
+
+[acreetionOSREPO-main]
+SigLevel = Optional
+Server = https://iso.acreetionos.org:8448/repo-main/$arch
+
+[personal]
+SigLevel = Optional
+Server = https://iso.acreetionos.org:8448/personal
+
+[acur]
+SigLevel = Optional
+Server = https://iso.acreetionos.org:8448/acur
+PACMANCONF
+
+# why copy resolv.conf from the live system: pacstrap copied a resolver file
+# with no nameserver into the target, so pacman in the chroot had no DNS.
 cp -Lf /etc/resolv.conf "${INSTALL_DIR}/etc/resolv.conf"
 
 # why no server-packages.txt copy: the old source path was
@@ -702,7 +726,7 @@ pacman $PACMAN_OPTS -S \
     xdg-desktop-portal-xapp xdg-user-dirs xdg-utils \
     pipewire-pulse wireplumber alsa-utils \
     network-manager-applet \
-    >/dev/null 2>&1 || true
+    2>&1 | tee -a /root/install-packages.log || true
 
 # Install server packages
 pacman $PACMAN_OPTS -S \
@@ -718,16 +742,17 @@ pacman $PACMAN_OPTS -S \
     chrony \
     base-devel go rust nodejs npm python python-pip \
     tmux screen vim git curl wget aria2 \
-    >/dev/null 2>&1 || true
+    2>&1 | tee -a /root/install-packages.log || true
 
 echo "[PKG] Server packages installed."
 ' || true
 
 log "Server packages installed."
 
-# why this check: both pacman calls end in `>/dev/null 2>&1 || true`, so a
-# failed package step looks like success. lightdm only comes from the desktop
-# list; if it's not there the step did not really run.
+# why this check: both pacman calls end in `| tee -a ... || true`, so a failed
+# package step still looks like success. lightdm only comes from the desktop
+# list; if it's not there the step did not really run. Their output is kept in
+# /root/install-packages.log on the target for this exact reason.
 if [ ! -x "${INSTALL_DIR}/usr/bin/lightdm" ]; then
     err "desktop/server package install failed — lightdm missing in target"
     exit 1
