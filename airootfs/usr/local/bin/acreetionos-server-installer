@@ -244,11 +244,17 @@ info "Installing base system (this may take a while)..."
 # why mkinitcpio in the base list: this repo's linux package doesn't depend on
 # it and base doesn't pull it in, so chroot_config's `mkinitcpio -P` was
 # "command not found" and set -e killed the config right there (VM test 6).
+# why openssl-3: our custom pacman binary links libcrypto.so.3, but its only
+# dependency is the unversioned `libcrypto.so`, which openssl 4 satisfies — so
+# a minimal base got openssl 4 only and every chroot pacman call died with
+# "libcrypto.so.3: cannot open shared object file" (VM test 8). The full ISO
+# pulls openssl-3 in via other packages; the base install has to ask for it.
 pacstrap -K "${INSTALL_DIR}" \
     base \
     linux \
     linux-firmware \
     mkinitcpio \
+    openssl-3 \
     sudo \
     grub \
     efibootmgr \
