@@ -195,6 +195,9 @@ nodejs
 npm
 python
 python-pip
+# why lua: runs acreetionos-gpu-setup.lua (systemd oneshot before lightdm) that
+# falls back to the modesetting Xorg driver when no real GPU is detected
+lua
 
 ################################################################################
 # SERVER — WEB SERVING

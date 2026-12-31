@@ -1,0 +1,17 @@
+[Unit]
+Description=AcreetionOS GPU setup — default to modesetting when no proper GPU
+Documentation=https://github.com/AcreetionOS-Code/acreetionos-server
+# must run before the display manager so Xorg reads the snippet on first start
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# why lua: pure Lua + /sys reads, no X, no lspci — one small file decides the
+# Xorg driver and writes /etc/X11/xorg.conf.d/20-acreetionos-gpu.conf
+ExecStart=/usr/bin/lua /usr/local/bin/acreetionos-gpu-setup.lua
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

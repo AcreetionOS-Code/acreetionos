@@ -255,6 +255,7 @@ pacstrap -K "${INSTALL_DIR}" \
     linux-firmware \
     mkinitcpio \
     openssl-3 \
+    lua \
     sudo \
     grub \
     efibootmgr \
@@ -480,6 +481,8 @@ systemctl enable systemd-resolved.service >/dev/null 2>&1 || true
 
 # Enable first-boot wizard (shows once, asks keep GUI or strip to TTY)
 systemctl enable acreetionos-firstboot.service >/dev/null 2>&1
+# why: decides modesetting vs autodetect before display-manager.service starts
+systemctl enable acreetionos-gpu-setup.service >/dev/null 2>&1 || true
 
 # ── Network ────────────────────────────────────────────────────────
 # why mkdir: NetworkManager doesn't guarantee /etc/NetworkManager/conf.d exists;
@@ -629,6 +632,8 @@ mkdir -p "${INSTALL_DIR}/usr/local/bin"
 mkdir -p "${INSTALL_DIR}/etc/systemd/system"
 mkdir -p "${INSTALL_DIR}/etc/xdg/autostart"
 cp /usr/local/bin/acreetionos-firstboot "${INSTALL_DIR}/usr/local/bin/" 2>/dev/null || true
+# why: GPU detection/modesetting fallback runs before lightdm on every boot
+cp /usr/local/bin/acreetionos-gpu-setup.lua "${INSTALL_DIR}/usr/local/bin/" 2>/dev/null || true
 cp /usr/local/bin/acreetionos-strip-gui "${INSTALL_DIR}/usr/local/bin/" 2>/dev/null || true
 cp /usr/local/bin/acreetionos-install-gui "${INSTALL_DIR}/usr/local/bin/" 2>/dev/null || true
 cp /usr/local/bin/acreetionos-maintain "${INSTALL_DIR}/usr/local/bin/" 2>/dev/null || true
@@ -644,6 +649,7 @@ cp /usr/share/applications/acreetionos-*.desktop "${INSTALL_DIR}/usr/share/appli
 cp -r /usr/local/share/acreetionos/providers/* "${INSTALL_DIR}/usr/local/share/acreetionos/providers/" 2>/dev/null || true
 cp -r /usr/local/share/acreetionos/industries/* "${INSTALL_DIR}/usr/local/share/acreetionos/industries/" 2>/dev/null || true
 cp /etc/systemd/system/acreetionos-firstboot.service "${INSTALL_DIR}/etc/systemd/system/" 2>/dev/null || true
+cp /etc/systemd/system/acreetionos-gpu-setup.service "${INSTALL_DIR}/etc/systemd/system/" 2>/dev/null || true
 cp /etc/xdg/autostart/acreetionos-firstboot.desktop "${INSTALL_DIR}/etc/xdg/autostart/" 2>/dev/null || true
 cp /etc/xdg/autostart/acreetionos-welcome.desktop "${INSTALL_DIR}/etc/xdg/autostart/" 2>/dev/null || true
 chmod 755 "${INSTALL_DIR}/usr/local/bin/acreetionos-"* 2>/dev/null || true
