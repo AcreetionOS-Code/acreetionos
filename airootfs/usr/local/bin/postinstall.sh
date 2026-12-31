@@ -79,7 +79,7 @@ chattr +i /etc/os-release
 cp /cinnamon-configs/AcreetionOS.txt /home/$name/
 
 mkdir -p /usr/share/backgrounds
-cp -r /backgrounds /usr/share/backgrounds
+cp -a /backgrounds/. /usr/share/backgrounds/
 rm -rf /backgrounds
 
 # chsh -s /bin/bash root
