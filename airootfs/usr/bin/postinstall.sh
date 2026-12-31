@@ -51,7 +51,7 @@ cp /cinnamon-configs/AcreetionOS.txt /home/$name/
 
 echo "Setting up system backgrounds..."
 mkdir -p /usr/share/backgrounds
-cp -r /backgrounds /usr/share/backgrounds
+cp -a /backgrounds/. /usr/share/backgrounds/
 rm -rf /backgrounds
 
 echo "Configuring sudo password feedback..."
