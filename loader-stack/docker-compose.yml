@@ -1,0 +1,16 @@
+services:
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.52.0-noble
+    container_name: loader-playwright
+    init: true
+    shm_size: "1g"
+    ports:
+      - "127.0.0.1:3001:3001"
+    command: >
+      sh -c "npx -y playwright@1.52.0 run-server --port 3001 --host 0.0.0.0"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/3001 && echo \"healthy\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped

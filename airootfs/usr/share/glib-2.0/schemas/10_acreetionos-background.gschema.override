@@ -1,10 +1,10 @@
 [org.gnome.desktop.background]
-picture-uri='file:///usr/share/backgrounds/neb-3.jpeg'
-picture-uri-dark='file:///usr/share/backgrounds/neb-3.jpeg'
+picture-uri='file:///usr/share/backgrounds/acreetion.png'
+picture-uri-dark='file:///usr/share/backgrounds/acreetion.png'
 picture-options='zoom'
 
 [org.cinnamon.desktop.background]
-picture-uri='file:///usr/share/backgrounds/neb-3.jpeg'
+picture-uri='file:///usr/share/backgrounds/acreetion.png'
 picture-options='zoom'
 
 [org.cinnamon]

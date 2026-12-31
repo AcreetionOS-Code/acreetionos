@@ -5,20 +5,28 @@ CC = gcc
 CFLAGS = -Wall -Wextra -O2 -std=c11
 TARGET = mkarchiso_wrapper
 SOURCE = mkarchiso.c
+# why a separate object step: distcc only distributes compiles (-c), never the
+# link. Compiling and linking in one recipe kept the whole build on localhost
+# even with CC="distcc gcc"; split so the compile can actually run remotely.
+OBJECT = mkarchiso.o
 PREFIX = /usr/local
 
 .PHONY: all clean install uninstall
 
 all: $(TARGET)
 
-$(TARGET): $(SOURCE)
-	@echo -e "\033[1;36m[BUILD]\033[0m Compiling colorful mkarchiso wrapper..."
-	$(CC) $(CFLAGS) -o $(TARGET) $(SOURCE)
+$(TARGET): $(OBJECT)
+	@echo -e "\033[1;36m[BUILD]\033[0m Linking colorful mkarchiso wrapper..."
+	$(CC) $(CFLAGS) -o $(TARGET) $(OBJECT)
 	@echo -e "\033[1;32m[SUCCESS]\033[0m ✓ Build complete! Binary: $(TARGET)"
+
+$(OBJECT): $(SOURCE)
+	@echo -e "\033[1;36m[BUILD]\033[0m Compiling colorful mkarchiso wrapper..."
+	$(CC) $(CFLAGS) -c -o $(OBJECT) $(SOURCE)
 
 clean:
 	@echo -e "\033[1;33m[CLEAN]\033[0m Removing build artifacts..."
-	rm -f $(TARGET)
+	rm -f $(TARGET) $(OBJECT)
 	@echo -e "\033[1;32m[SUCCESS]\033[0m ✓ Clean complete!"
 
 install: $(TARGET)

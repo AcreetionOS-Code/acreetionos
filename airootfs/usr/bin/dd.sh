@@ -1,3 +1,4 @@
+#!/bin/bash
 dconf load /org/cinnamon/ < /cinnamon.dconf
 dconf load /org/gnome/terminal/ < /terminal-settings
 
