@@ -6,6 +6,3 @@ picture-options='zoom'
 [org.cinnamon.desktop.background]
 picture-uri='file:///usr/share/backgrounds/acreetion.png'
 picture-options='zoom'
-
-[org.cinnamon]
-system-icon='/usr/share/pixmaps/acreetionos-logo.png'

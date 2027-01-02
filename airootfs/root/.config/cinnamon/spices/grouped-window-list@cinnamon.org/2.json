@@ -358,7 +358,7 @@
         ],
         "value": [
             "firefox.desktop",
-            "org.gnome.Terminal.desktop",
+            "com.system76.CosmicTerm.desktop",
             "nemo.desktop",
             "org.mozilla.Thunderbird.desktop"
         ]

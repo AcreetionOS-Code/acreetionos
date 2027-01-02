@@ -1,62 +1,77 @@
-# CLAUDE.md
+# CLAUDE.md — AcreetionOS Server
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+## Overview
 
-## Project Overview
+AcreetionOS Server is an auto-installing Arch Linux-based server ISO with a full
+Cinnamon desktop experience. On first boot, it asks whether you want to keep the
+GUI or strip to TTY-only mode — like Windows Server with Desktop Experience,
+but with a choice.
 
-AcreetionOS is an Arch Linux-based distribution that creates bootable ISO images using the archiso framework. The project builds a live Linux distribution with Cinnamon desktop environment, targeting x86_64 architecture with custom configurations and packages.
+## Key Concepts
+
+### Auto-Installation
+The ISO boots, auto-partitions the first available disk, installs everything,
+and reboots. Zero interaction required.
+
+### First-Boot Wizard
+On first boot after installation, a wizard (`acreetionos-firstboot`) runs and asks:
+- **Keep GUI**: Full Cinnamon desktop + server tools
+- **Strip to TTY**: Removes ~500MB of desktop packages, switches to multi-user.target
+
+This is reversible:
+- `sudo acreetionos-strip-gui` — remove GUI anytime
+- `sudo acreetionos-install-gui` — reinstall GUI anytime
+
+### Maintenance Tool
+`sudo acreetionos-maintain` — one-stop shop for:
+- System updates, cache cleaning, orphan removal
+- Log inspection, SMART health, disk usage (ncdu)
+- Firewall config (nftables), auto-update timers
+- Docker management, SSL cert checks, DB status
+- Network diagnostics, installed package overview
+
+### Default Credentials
+Passwords are generated at install time (32-char random). Displayed on screen
+and saved to `/root/.credentials.txt` on the installed system. **Nothing is
+hardcoded in the repository.**
+
+### User Model (IAM-like)
+Six dedicated users with group-based permissions — use the right user:
+- `admin` (wheel,docker,libvirt) — full admin, sudo requires password
+- `dbadmin` (postgres,mysql) — database operations, no sudo needed
+- `webadmin` (http) — web server management, no sudo needed
+- `ops` (docker,libvirt,journal) — containers + monitoring, no sudo needed
+- `backup` (storage) — backup tools, no sudo needed
+- `root` — everything, use sparingly
 
 ## Build Commands
 
-### Primary Build Process
-- **Full build**: `./build.sh` - Cleans workspace and builds ISO
-- **Manual build**: `./mkarchiso.sh` - Runs mkarchiso directly
-- **Clean workspace**: `./refresh.sh` - Removes work/ and out/ directories
-
-### Build Process Details
-1. `refresh.sh` removes previous build artifacts (work/, out/)
-2. `mkarchiso.sh` calls the archiso build system with AcreetionOS label
-3. Final ISO is output to `../ISO/` directory
-4. Build uses custom `pacman.conf` for package management
+- **Full build**: `./build.sh` — cleans and builds ISO
+- **Manual build**: `./mkarchiso.sh` — runs mkarchiso directly
+- **Clean workspace**: `./refresh.sh` — removes work/ and out/
 
 ## Architecture
 
-### Key Configuration Files
-- **profiledef.sh**: Main archiso profile configuration defining ISO metadata, boot modes, and file permissions
-- **packages.x86_64**: Complete package list for the distribution (250+ packages)
-- **pacman.conf**: Custom Pacman configuration for package management
-- **bootstrap_packages.x86_64**: Bootstrap packages for initial system
+### Live ISO Components (airootfs/)
+- `usr/local/bin/acreetionos-server-installer` — auto-install script
+- `usr/local/bin/acreetionos-server-display` — tty1 status display
+- `etc/systemd/system/acreetionos-server-installer.service` — triggers installer
+- `etc/systemd/system/getty@tty1.service.d/autologin.conf` — root autologin
 
-### Directory Structure
-- **airootfs/**: Root filesystem overlay that becomes the live system
-  - `etc/`: System configuration files
-  - `usr/`: User binaries, scripts, and local customizations
-  - `root/`: Root user files and installation scripts
-  - `cinnamon-configs/`: Desktop environment customizations
-- **grub/**: GRUB bootloader configuration
-- **syslinux/**: SYSLINUX bootloader configuration
-- **efiboot/**: EFI boot configuration
+### Installed System Components (deployed by installer)
+- `usr/local/bin/acreetionos-firstboot` — first-boot wizard (zenity/whiptail)
+- `usr/local/bin/acreetionos-strip-gui` — removes desktop, drops to TTY
+- `usr/local/bin/acreetionos-install-gui` — reinstalls desktop
+- `usr/local/bin/acreetionos-maintain` — interactive maintenance tool
+- `etc/systemd/system/acreetionos-firstboot.service` — triggers wizard on boot
+- `etc/xdg/autostart/acreetionos-firstboot.desktop` — GUI autostart entry
 
-### Key Features
-- Uses squashfs compression with xz and x86 BCJ filter optimization
-- Supports both BIOS and UEFI boot modes (32-bit and 64-bit)
-- Includes Calamares installer (calamares-git package)
-- Pre-configured with Cinnamon desktop, Firefox, development tools
-- Custom installation and post-installation scripts in airootfs/usr/bin/
-
-### Package Management
-The distribution includes:
-- Base Arch packages and kernel
-- Cinnamon desktop environment
-- Development tools (base-devel, git, python, rust, nodejs)
-- Hardware support (various firmware packages, drivers)
-- System utilities and networking tools
-- Custom AUR packages (calamares-git, calamares-config)
-
-## Development Notes
-
-- Build process requires sudo privileges for archiso operations
-- ISO builds are resource-intensive and create large work directories
-- Package list can be modified by editing packages.x86_64
-- Custom scripts and configurations go in airootfs/ overlay
-- File permissions are explicitly defined in profiledef.sh
+### Package Profile
+- **Desktop**: Full Cinnamon with all applets, themes, icons, fonts
+- **Display**: Xorg + Mesa + Vulkan + AMD/Intel/Nvidia drivers
+- **Audio**: PipeWire + PulseAudio + ALSA
+- **Services**: NetworkManager, OpenSSH, Docker, libvirt, chrony
+- **Servers**: nginx, apache, mariadb, postgresql, redis, prometheus, grafana
+- **Dev**: base-devel, git, go, rust, nodejs, python
+- **Maintenance**: btop, ncdu, htop, tmux, screen, nftables, pkgfile, arch-audit
+- **Backup**: restic, borg, timeshift, testdisk, ddrescue, fsarchiver

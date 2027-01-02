@@ -1,35 +1,38 @@
 ################################################################################
-# AcreetionOS Package List v2.0 just using this see if our gitlab is working
-# Optimized for minimal ISO size while maintaining full functionality
+# AcreetionOS Server Package List v3.0 — Full Desktop Experience
+# Auto-installing server ISO with complete Cinnamon desktop.
+# First-boot popup asks: keep GUI or strip to TTY?
+# Includes full maintenance tooling. Arch-based, just better.
 ################################################################################
-# update line  
+
 ################################################################################
-# CORE SYSTEM - Essential base system packages
+# CORE SYSTEM
 ################################################################################
-# testing push/pull's
 base
 linux
 linux-headers
-linux-atm
 linux-firmware
-linux-firmware-marvell
-linux-firmware-qlogic
-linux-firmware-whence
-kbd
 mkinitcpio
 mkinitcpio-archiso
 mkinitcpio-nfs-utils
 mkinitcpio-busybox
 mkinitcpio-systemd-tool
 mkinitcpio-openswap
+# why r8125-dkms: the pacman package's post_install hook (_fix_r8125_network)
+# adds r8125 to MODULES in /etc/mkinitcpio.conf.d/archiso.conf. Without the
+# module mkinitcpio fails with "module not found: r8125" and the ISO build
+# stops. Same package main ships.
+r8125-dkms
 sudo
 dbus
 polkit
 polkit-gnome
 arch-install-scripts
+reflector
+pacman-contrib
 
 ################################################################################
-# BOOT & BOOTLOADER - Required for booting the ISO and installing bootloader
+# BOOT & BOOTLOADER
 ################################################################################
 grub
 syslinux
@@ -38,85 +41,76 @@ os-prober
 plymouth
 
 ################################################################################
-# FILESYSTEM SUPPORT - Essential filesystem tools for installation
+# FILESYSTEM SUPPORT
 ################################################################################
 dosfstools
 e2fsprogs
 exfatprogs
-fatresize
 ntfs-3g
 squashfs-tools
 gptfdisk
 parted
 gpart
+btrfs-progs
+xfsprogs
 device-mapper
 
 ################################################################################
-# ENCRYPTION & SECURITY
+# ENCRYPTION & STORAGE
 ################################################################################
 cryptsetup
-
-################################################################################
-# ADVANCED STORAGE - Required for Calamares disk detection
-################################################################################
 lvm2
 mdadm
 
 ################################################################################
-# NETWORKING - Core networking components
+# NETWORKING — base
 ################################################################################
 networkmanager
 network-manager-applet
 dhcpcd
-dhclient
-iw
 iwd
 wpa_supplicant
 wireless-regdb
-wireless_tools
-wifi-connection
 openssh
 rsync
 
 ################################################################################
-# AUDIO SYSTEM
+# AUDIO — full desktop audio stack
 ################################################################################
 alsa-utils
-pipewire
 pipewire-pulse
 wireplumber
 pavucontrol
 sof-firmware
 
 ################################################################################
-# DISPLAY SERVER & GRAPHICS
+# DISPLAY SERVER — full graphics stack
 ################################################################################
 xorg-server
 xorg-server-common
+xorg-xinit
+xorg-xrandr
+xorg-xrdb
 mesa
 mesa-utils
 glu
 vulkan-headers
 ocl-icd
 opencl-headers
-directx-headers
-
-################################################################################
-# GRAPHICS DRIVERS
-################################################################################
+xf86-input-libinput
 xf86-video-amdgpu
 xf86-video-intel
 xf86-video-nouveau
-xf86-input-libinput
 
 ################################################################################
 # DISPLAY MANAGER
 ################################################################################
 lightdm
 lightdm-gtk-greeter
+accountsservice
 
 ################################################################################
-# CINNAMON DESKTOP ENVIRONMENT
+# CINNAMON DESKTOP — full desktop experience
 ################################################################################
 cinnamon
 cinnamon-control-center
@@ -132,252 +126,295 @@ nemo
 gnome-terminal
 gnome-keyring
 gnome-themes-extra
-geocode-glib
 
 ################################################################################
-# DESKTOP INTEGRATION & PORTALS
+# DESKTOP INTEGRATION
 ################################################################################
-xdg-desktop-portal
-xdg-desktop-portal-gtk
 xdg-desktop-portal-xapp
 xdg-user-dirs
 xdg-user-dirs-gtk
 xdg-utils
-accountsservice
 
 ################################################################################
-# QT6 LIBRARIES - Required for Calamares installer
+# DESKTOP APPLICATIONS — utilities, not bloat
 ################################################################################
-qt6-5compat
-qt6-base
-qt6-declarative
-qt6-shadertools
-qt6-svg
-qt6-tools
-qt6-translations
-# qt6-wayland
-qt6-multimedia-ffmpeg
-qt6-multimedia-gstreamer
-qca-qt6
-kcrash
+xed
+gnome-system-monitor
+webapp-manager
+fastfetch
+pamac-gtk3
 
 ################################################################################
-# CALAMARES INSTALLER - System installer and dependencies
+# THEMES & ICONS — same look as desktop version
 ################################################################################
-calamares
-calamares-config
-kpmcore
-yaml-cpp
-libpwquality
+adwaita-icon-theme
+mate-icon-theme-faenza
+gnu-free-fonts
+
+################################################################################
+# NETWORK SHARING
+################################################################################
+samba
 
 ################################################################################
 # SYSTEM UTILITIES
 ################################################################################
-diffutils
-fakeroot
 nano
 nano-syntax-highlighting
+less
 zsh
-cups
+vim
+htop
+iotop
+nvtop
+btop
+screen
+tmux
+ncdu
+diffutils
+fakeroot
 
 ################################################################################
-# HARDWARE SUPPORT & UTILITIES
+# HARDWARE SUPPORT
 ################################################################################
 usbutils
-libusb-compat
-ddcutil
-broadcom-wl-dkms
-r8125-dkms
-ppp
 nvme-cli
 smartmontools
+lm_sensors
+dmidecode
+hdparm
 
 ################################################################################
-# ACCESSIBILITY
+# DEVELOPMENT TOOLS
 ################################################################################
-espeakup
-
-################################################################################
-# LIBRARIES & DEPENDENCIES
-################################################################################
-gnutls
-glib-networking
-libnm
-libpulse
-libxcb
-libxrandr
-xfconf
-zlib
-nettle
-lib32-nettle
-libnsl
-
-################################################################################
-# PYTHON - Required for various system tools
-################################################################################
+base-devel
+git
+go
+rust
+nodejs
+npm
 python
-python-six
-python-pam
-python312-main
+python-pip
+# why lua: runs acreetionos-gpu-setup.lua (systemd oneshot before lightdm) that
+# falls back to the modesetting Xorg driver when no real GPU is detected
+lua
 
 ################################################################################
-# APPLICATIONS
+# SERVER — WEB SERVING
 ################################################################################
-firefox
-electron44
+nginx-mainline
+apache
+certbot
+certbot-nginx
 
 ################################################################################
-# THEMES & ICONS
+# SERVER — DATABASES
 ################################################################################
-adwaita-icon-theme
-gnu-free-fonts
+mariadb
+postgresql
+redis
+sqlite
+
+################################################################################
+# SERVER — CONTAINERIZATION
+################################################################################
+docker
+docker-compose
+containerd
+runc
+buildkit
+
+################################################################################
+# SERVER — MONITORING
+################################################################################
+prometheus
+grafana
+# why prometheus-node-exporter: the repos carry Arch's package name; the
+# node_exporter name only exists in the AUR and the ISO build aborts on it
+prometheus-node-exporter
+netdata
+
+################################################################################
+# SERVER — NETWORKING TOOLS
+################################################################################
+bind
+dnsmasq
+nftables
+iptables-nft
+wireguard-tools
+# why frr is out: not in acreetionOSREPO-main/personal/acur and nothing in
+# them provides it. bird stays as the routing daemon. Put frr back when the
+# repos carry it, don't point pacman at Arch extra for one package.
+bird
+
+################################################################################
+# NETWORK DIAGNOSTICS
+################################################################################
+nmap
+tcpdump
+ethtool
+traceroute
+mtr
+netcat
+socat
+
+################################################################################
+# CLOUD INIT
+################################################################################
+cloud-init
+cloud-guest-utils
+
+################################################################################
+# VIRTUALIZATION
+################################################################################
+qemu-desktop
+libvirt
+edk2-ovmf
+open-vm-tools
+qemu-guest-agent
+
+################################################################################
+# BACKUP & SYNC
+################################################################################
+restic
+borg
+curl
+wget
+aria2
+
+################################################################################
+# TIME SYNC
+################################################################################
+chrony
+
+################################################################################
+# MAINTENANCE & RECOVERY TOOLS — Arch-based, just better
+################################################################################
+arch-install-scripts
+pkgfile
+arch-audit
+testdisk
+partclone
+ddrescue
+fsarchiver
+timeshift
+
+################################################################################
+# 🧰 SERVER TOOLBOX — Every maintainer's dream toolkit
+# Categorized for easy discovery. Run 'acreetionos-toolbox' to browse.
+################################################################################
+
+# ── WEB-BASED SERVER MANAGEMENT ─────────────────────────────────────────
+cockpit
+cockpit-machines
+cockpit-podman
+cockpit-storaged
+
+# ── SYSTEM MONITORING (INTERACTIVE) ─────────────────────────────────────
+glances
+atop
+bottom
+procs
+bpytop
+
+# ── TERMINAL FILE MANAGERS ──────────────────────────────────────────────
+mc
+ranger
+lf
+nnn
+
+# ── NETWORK PERFORMANCE & ANALYSIS ──────────────────────────────────────
+iperf3
+nethogs
+bmon
+vnstat
+jnettop
+wireshark-cli
+ngrep
+arp-scan
+
+# ── DISK USAGE ANALYZERS ────────────────────────────────────────────────
+duf
+dust
+gdu
+dua-cli
+
+# ── MODERN CLI REPLACEMENTS (better defaults) ───────────────────────────
+bat
+ripgrep
+fd
+jq
+yq
+# why git-delta: Arch/repo package name for the delta pager; plain `delta`
+# is the AUR name and pacman can't find it -> ISO build aborts
+git-delta
+sd
+cheat
+tldr
+tealdeer
+micro
+fzf
+zoxide
+procs
+bottom
+
+# ── DEVELOPMENT & BUILD TOOLS ───────────────────────────────────────────
+make
+cmake
+gcc
+# why github-cli: the repo carries the GitHub CLI under its package name;
+# `gh` is only a provides/binary name, not a target pacman can install
+github-cli
+glab
+httpie
+curlie
+
+# ── DATABASE CLIs ────────────────────────────────────────────────────────
+# why mycli/usql are out: neither is in our repos and nothing provides them.
+# pgcli + mariadb + postgresql clients cover the same ground for now.
+pgcli
+
+# ── CONTAINER TOOLS ─────────────────────────────────────────────────────
+lazygit
+lazydocker
+ctop
+
+# ── SECURITY & HARDENING ─────────────────────────────────────────────────
+lynis
+rkhunter
+chkrootkit
+fail2ban
+# why no clamav-freshclam: freshclam ships inside the clamav package in our
+# repos (and Arch's), a separate target does not exist
+clamav
+
+# ── LOG MANAGEMENT ───────────────────────────────────────────────────────
+lnav
+
+# ── REMOTE ACCESS ────────────────────────────────────────────────────────
+mosh
+byobu
+
+# ── TERMINAL RECORDING & SHARING ─────────────────────────────────────────
+asciinema
+
+# ── MISC POWER TOOLS ─────────────────────────────────────────────────────
+entr
+moreutils
+pv
+parallel
+rlwrap
+units
+bandwhich
+dog
+hexyl
+hyperfine
+choose
+xh
+zstd
 
 ################################################################################
 # MISCELLANEOUS
 ################################################################################
-livecd-sounds
 mailcap
 mtools
-
-################################################################################
-# COMMENTED OUT - Previously included, kept for reference
-################################################################################
-# Hardware microcode
-#amd-ucode
-intel-ucode
-
-# Additional filesystems (uncomment if needed)
-#btrfs-progs
-#xfsprogs
-
-# Advanced features (uncomment if needed)
-#reflector
-#systemd-resolvconf
-
-# Alternative terminals
-#cosmic-terminal
-
-# File compression/archive tools
-#xarchiver
-
-# Backup tools
-#timeshift
-
-# Package managers
-#yay-bin
-libpamac-aur
-pamac-gtk3
-
-# Media players
-vlc
-
-# System monitoring
-gnome-system-monitor
-
-# Themes
-#numix-themes
-mate-icon-theme-faenza
-
-# Text editors
-xed
-
-# File managers
-webapp-manager
-
-# Network sharing
-samba
-
-# System info
-fastfetch
-
-# Development tools (uncomment if needed for building packages)
-base-devel
-git
-python-pip
-rust
-nodejs
-
-# Advanced networking (uncomment if needed)
-#bind
-#dnsmasq
-#openconnect
-#openvpn
-#pptpclient
-#rp-pppoe
-#vpnc
-#xl2tpd
-#wvdial
-
-# Virtualization guest tools (uncomment if needed)
-open-vm-tools
-qemu-guest-agent
-virtualbox-guest-utils-nox
-
-# Advanced storage (uncomment if needed)
-#nilfs-utils
-
-# Rescue/recovery tools (uncomment if needed)
-#ddrescue
-#fsarchiver
-#partclone
-#partimage
-#testdisk
-
-# Modem support (uncomment if needed)
-#modemmanager
-#usb_modeswitch
-#usbmuxd
-
-# Security/smartcard (uncomment if needed)
-#pcsclite
-#tpm2-tools
-#tpm2-tss
-
-# Network diagnostics (uncomment if needed)
-#nmap
-#tcpdump
-#ethtool
-#ndisc6
-
-# Hardware diagnostics (uncomment if needed)
-#dmidecode
-#hdparm
-#sdparm
-#sg3_utils
-#lsscsi
-
-# Specialized firmware (uncomment if needed for specific hardware)
-#linux-firmware-bnx2x
-#linux-firmware-liquidio
-#linux-firmware-nfp
-#linux-firmware-qcom
-#linux-firmware-mellanox
-
-# File managers/utilities
-#mc
-
-# Cloud init
-#cloud-init
-
-# Misc utilities
-#bolt
-b43-fwcutter
-#gpm
-pv
-#less
-#ldns
-#sequoia-sq
-#udftools
-nbd
-#nfs-utils
-open-iscsi
-# auto logger
-autologger
-pacman
-dmraid
-bootfix
-gcc
-inetutils
-
-# firefox ublock stuff
-firefox-ublock-origin
